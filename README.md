@@ -3,6 +3,8 @@
 
 Lagani Python/Flask emulator HDHomeRun mrežnog tunera namijenjen za **Plex Live TV & DVR** (kao i Jellyfin, Emby i VLC). Pretvara IPTV kanale u standardni mrežni tuner, filtrira velike XMLTV EPG datoteke, čisti pokvarene i duple logotipe kanala te nudi web sučelje za upravljanje kanalima.
 
+http://IP-ADRESA-PANELA:5004
+
 ## Značajke
 
 - **HDHomeRun emulacija:** Rute `/discover.json`, `/lineup.json`, `/lineup_status.json`, `/lineup.xml` i `/device.xml` s uključenim CORS zaglavljima.
