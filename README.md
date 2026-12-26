@@ -1,25 +1,52 @@
-# Plex DVR Tuner
-
-Lagani Python/Flask emulator HDHomeRun mrežnog tunera namijenjen za **Plex Live TV & DVR** (kao i Jellyfin, Emby i VLC). Pretvara IPTV kanale u standardni mrežni tuner, filtrira velike XMLTV EPG datoteke, čisti pokvarene i duple logotipe kanala te nudi web sučelje za upravljanje kanalima.
-
-## Značajke
-
-- **HDHomeRun emulacija:** Dostupne rute `/discover.json`, `/lineup.json`, `/lineup_status.json`, `/lineup.xml` i `/device.xml` s uključenim CORS zaglavljima.
-- **Automatsko pronalaženje na mreži:** Ugrađeni UDP discovery server na portu `65001` omogućuje Plexu da sam prepozna tuner na lokalnoj mreži.
-- **Optimizirano filtriranje EPG-a:** Pretvara veliki izvorni `epg_cache.xml` u brzi i lagani `epg_filtered.xml` na ruti `/epg.xml`.
-- **Popravak logotipa (`<icon>`):** Uklanja duple `<icon>` oznake, ispravlja pokvarene A1.hr URL-ove (`https://www.a1.hr/rasporedhttps://...`) i ubacuje vlastite logotipe definirane u `channels.json`.
-- **Web sučelje:** Dodavanje, uređivanje, uključivanje/isključivanje kanala, unos custom logotipa i pretraživi padajući izbornik (`<datalist>`) za odabir `TVG ID`-a iz EPG-a.
-
----
-
-## Preduvjeti
-
-- **OS:** Ubuntu Linux 22.04 ili 24.04 (preporučeno)
-- **Softver:** `python3`, `python3-venv`, `python3-pip`, `git`, `curl`
-- **Mreža:** Otvoreni portovi `5004/tcp` (HTTP API i stream) i `65001/udp` (UDP discovery)
-
-Instalacija sistemskih paketa (ako već nisu instalirani):
-
-```bash
-sudo apt update
-sudo apt install -y python3 python3-venv python3-pip git curl
+Plex DVR Tuner
+Lagani Python/Flask emulator HDHomeRun mrežnog tunera namijenjen za Plex Live TV & DVR (kao i Jellyfin, Emby i VLC). Pretvara IPTV kanale u standardni mrežni tuner, filtrira velike XMLTV EPG datoteke, čisti pokvarene i duple logotipe kanala te nudi web sučelje za upravljanje kanalima.
+Značajke
+HDHomeRun emulacija: Rute /discover.json, /lineup.json, /lineup_status.json, /lineup.xml i /device.xml s uključenim CORS zaglavljima.
+Automatsko pronalaženje na mreži: Ugrađeni UDP discovery server na portu 65001 omogućuje Plexu da sam prepozna tuner na lokalnoj mreži.
+Optimizirano filtriranje EPG-a: Pretvara veliki izvorni epg_cache.xml u lagani epg_filtered.xml na ruti /epg.xml.
+Popravak logotipa (<icon>): Uklanja duple <icon> oznake, ispravlja pokvarene A1.hr URL-ove ([https://www.a1.hr/rasporedhttps://](https://www.a1.hr/rasporedhttps://)...) i ubacuje vlastite logotipe definirane u channels.json.
+Web sučelje: Dodavanje, uređivanje, uključivanje/isključivanje kanala, unos custom logotipa i pretraživi padajući izbornik (<datalist>) za odabir TVG ID-a iz EPG-a.
+Instalacija korak po korak
+Priprema sustava (Ubuntu 22.04 / 24.04):
+sudo apt update && sudo apt install -y python3 python3-venv python3-pip git curl
+Kloniranje repozitorija:
+cd /root && git clone [https://github.com/miropu/plex-dvr-tuner.git](https://github.com/miropu/plex-dvr-tuner.git) && cd plex-dvr-tuner
+Virtualno okruženje i paketi:
+python3 -m venv venv && source venv/bin/activate && pip install --upgrade pip && pip install -r requirements.txt
+Početna konfiguracija kanala:
+cp channels.example.json channels.json
+Prvo ručno pokretanje i provjera:
+source venv/bin/activate && python app.py
+(Otvori http://<IP_SERVERA>:5004 u pregledniku, pa zaustavi s Ctrl + C.)
+Automatsko pokretanje (systemd servis):
+Kreiraj datoteku /etc/systemd/system/plex-dvr-tuner.service s ovim sadržajem:
+[Unit]
+Description=Plex DVR Tuner (HDHomeRun Emulator)
+After=network.target
+[Service]
+Type=simple
+WorkingDirectory=/root/plex-dvr-tuner
+ExecStart=/root/plex-dvr-tuner/venv/bin/python /root/plex-dvr-tuner/app.py
+Restart=always
+RestartSec=5
+[Install]
+WantedBy=multi-user.target
+Zatim pokreni servis:
+sudo systemctl daemon-reload && sudo systemctl enable --now plex-dvr-tuner
+Firewall (ako koristiš UFW):
+sudo ufw allow 5004/tcp && sudo ufw allow 65001/udp && sudo ufw reload
+Brza provjera:
+Status servisa: systemctl is-active plex-dvr-tuner
+UDP port 65001: ss -lunp | grep 65001
+JSON i XML rute: curl -s [http://127.0.0.1:5004/discover.json](http://127.0.0.1:5004/discover.json) i curl -s [http://127.0.0.1:5004/lineup.xml](http://127.0.0.1:5004/lineup.xml)
+Povezivanje s Plexom:
+Otvori Settings → Live TV & DVR → Set Up Plex DVR (http://<IP_SERVERA>:5004).
+Za EPG unesi: http://<IP_SERVERA>:5004/epg.xml.
+Upari kanale s TVG ID-jevima, spremi i pokreni Refresh Guide.
+Održavanje
+Logovi uživo: journalctl -u plex-dvr-tuner -f
+Restart: sudo systemctl restart plex-dvr-tuner
+Ažuriranje: cd /root/plex-dvr-tuner && git pull origin main && sudo systemctl restart plex-dvr-tuner
+Napomene
+Službena HDHomeRun aplikacija: Prepoznaje uređaj putem UDP discoveryja, ali reprodukcija ne radi jer traži SiliconDust cloud DeviceAuth i njihov vlasnički TCP protokol. Koristi Plex, Jellyfin, Emby ili VLC.
+Privatnost: channels.json, channels.m3u, config.json, epg_cache.xml, epg_filtered.xml i venv/ su isključeni putem .gitignore.
