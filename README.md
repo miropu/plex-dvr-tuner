@@ -88,7 +88,7 @@ Zatim pokreni servis:
 
 ## Autorska prava i uvjeti korištenja
 
-© 2026 **Miroslav Milaković**. Sva prava pridržana.
+© 2026 **Miro**. Sva prava pridržana.
 
 Ovaj softver i prateća dokumentacija zaštićeni su autorskim pravima. Njegovo korištenje podliježe sljedećim uvjetima:
 
