@@ -1,3 +1,13 @@
+# -*- coding: utf-8 -*-
+"""
+Plex DVR Tuner (HDHomeRun Emulator)
+Copyright (c) 2026 Miroslav Milaković. Sva prava pridržana.
+
+Isključivo za osobnu, edukativnu i nekomercijalnu upotrebu.
+Zabranjeno je komercijalno korištenje i neovlašteno distribuiranje
+zaštićenih online streamova i sadržaja trećih strana.
+"""
+
 import gzip, json, os, re, threading, time
 import xml.etree.ElementTree as ET
 from collections import deque
