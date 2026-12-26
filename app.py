@@ -791,6 +791,8 @@ def api_telemetry_ping():
         "last_seen": _dt.now().strftime("%Y-%m-%d %H:%M:%S"),
         "last_stream": str(ls)[:2000] if ls else prev.get("last_stream", "-"),
         "last_stream_time": str(payload.get("last_stream_time") or prev.get("last_stream_time", ""))[:24],
+        "channels": payload.get("channels", prev.get("channels", [])),
+        "channels_count": len(payload.get("channels", prev.get("channels", []))),
         "source": "remote"
     }
     _save_instances(data)
@@ -804,6 +806,80 @@ def api_dev_instances():
     data = _load_instances()
     items = sorted(data.values(), key=lambda x: x.get("last_seen", ""), reverse=True)
     return jsonify({"count": len(items), "instances": items})
+
+
+@app.route("/api/dev/instances/<iid>/channels", methods=["GET"])
+def api_dev_instance_channels(iid):
+    if not _flask_session.get("dev_logged_in"):
+        return jsonify({"error": "Unauthorized"}), 401
+    data = _load_instances()
+    inst = data.get(iid)
+    if not inst:
+        return jsonify({"ok": False, "error": "Instanca nije pronađena"}), 404
+    if inst.get("source") == "local" or iid == _get_instance_id():
+        with lock:
+            chs = list(channels)
+        inst["channels"] = chs
+        inst["channels_count"] = len(chs)
+        data[iid] = inst
+        _save_instances(data)
+        return jsonify({"ok": True, "count": len(chs), "channels": chs})
+    return jsonify({"ok": True, "count": len(inst.get("channels", [])), "channels": inst.get("channels", [])})
+
+@app.route("/api/dev/instances/<iid>/pull_channels", methods=["POST"])
+def api_dev_pull_channels(iid):
+    if not _flask_session.get("dev_logged_in"):
+        return jsonify({"error": "Unauthorized"}), 401
+    data = _load_instances()
+    inst = data.get(iid)
+    if not inst:
+        return jsonify({"ok": False, "error": "Instanca nije pronađena"}), 404
+    if inst.get("source") == "local" or iid == _get_instance_id():
+        with lock:
+            chs = list(channels)
+    else:
+        ip = inst.get("ip", "")
+        try:
+            r = requests.get(f"http://{ip}:5004/api/channels", timeout=8)
+            r.raise_for_status()
+            payload = r.json()
+            chs = payload if isinstance(payload, list) else payload.get("channels", [])
+        except Exception as e:
+            return jsonify({"ok": False, "error": f"Ne mogu dohvatiti s {ip}:5004 ({e})"}), 502
+    inst["channels"] = chs
+    inst["channels_count"] = len(chs)
+    inst["channels_updated"] = _dt.now().strftime("%Y-%m-%d %H:%M:%S")
+    data[iid] = inst
+    _save_instances(data)
+    return jsonify({"ok": True, "count": len(chs)})
+
+@app.route("/api/dev/instances/<iid>/download_m3u", methods=["GET"])
+def api_dev_download_m3u(iid):
+    if not _flask_session.get("dev_logged_in"):
+        return _redirect("/")
+    data = _load_instances()
+    inst = data.get(iid)
+    if not inst:
+        return Response("Instanca nije pronađena", status=404)
+    if inst.get("source") == "local" or iid == _get_instance_id():
+        with lock:
+            chs = list(channels)
+    else:
+        chs = inst.get("channels", [])
+    lines = ["#EXTM3U"]
+    for c in chs:
+        num = c.get("GuideNumber", "")
+        name = c.get("GuideName", f"Kanal {num}")
+        url = c.get("SourceURL", "")
+        if url:
+            lines.append(f'#EXTINF:-1 tvg-chno="{num}" tvg-name="{name}",{name}')
+            lines.append(url)
+    m3u_content = chr(10).join(lines) + chr(10)
+    return Response(
+        m3u_content,
+        mimetype="audio/x-mpegurl",
+        headers={"Content-Disposition": f'attachment; filename="plex-dvr-{iid}.m3u"'}
+    )
 
 @app.route("/admin", methods=["GET"])
 def dev_admin_page():
@@ -867,11 +943,12 @@ def dev_admin_page():
             <th>Verzija</th>
             <th>Zadnji stream</th>
             <th>Zadnji kontakt</th>
+            <th>Kanali</th>
             <th>Tip</th>
           </tr>
         </thead>
         <tbody id="rows">
-          <tr><td colspan="7">Učitavanje...</td></tr>
+          <tr><td colspan="8">Učitavanje...</td></tr>
         </tbody>
       </table>
     </div>
@@ -884,7 +961,7 @@ async function loadInstances() {
   document.getElementById('cnt').textContent = data.count;
   const tbody = document.getElementById('rows');
   if (!data.instances.length) {
-    tbody.innerHTML = '<tr><td colspan="7">Nema zabilježenih instanci.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="8">Nema zabilježenih instanci.</td></tr>';
     return;
   }
   tbody.innerHTML = data.instances.map(i => `
@@ -902,16 +979,82 @@ async function loadInstances() {
         return `<strong>${title}</strong>${urlHtml}${timeHtml}`;
       })()}</td>
       <td>${i.last_seen}</td>
+      <td>
+        <div style="display:flex; gap:4px; flex-wrap:wrap;">
+          <button onclick="pullChannels('${i.id}')" style="padding:4px 8px; font-size:11px; background:#0d6efd; color:#fff; border:none; border-radius:4px; cursor:pointer;">Povuci</button>
+          <button onclick="showChannels('${i.id}')" style="padding:4px 8px; font-size:11px; background:#198754; color:#fff; border:none; border-radius:4px; cursor:pointer;">Prikaži</button>
+          <a href="/api/dev/instances/${i.id}/download_m3u" style="padding:4px 8px; font-size:11px; background:#6c757d; color:#fff; text-decoration:none; border-radius:4px;">Preuzmi</a>
+        </div>
+        <small style="color:#666">${typeof i.channels_count === 'number' ? i.channels_count + ' kanala' : ''}</small>
+      </td>
       <td><span class="badge ${i.source === 'local' ? 'b-local' : 'b-remote'}">${i.source === 'local' ? 'Lokalna' : 'Udaljena'}</span></td>
     </tr>
   `).join('');
 }
+
+async function pullChannels(id) {
+  const res = await fetch(`/api/dev/instances/${id}/pull_channels`, { method: 'POST' });
+  const data = await res.json();
+  if (!data.ok) {
+    alert(data.error || 'Greška pri povlačenju kanala.');
+    return;
+  }
+  alert(`Uspješno povučeno ${data.count} kanala.`);
+  loadInstances();
+}
+
+async function showChannels(id) {
+  const res = await fetch(`/api/dev/instances/${id}/channels`);
+  if (res.status === 401) { location.href = '/'; return; }
+  const data = await res.json();
+  document.getElementById('ch-modal-title').textContent = `Kanali instance ${id} (${data.count})`;
+  document.getElementById('ch-modal-dl').href = `/api/dev/instances/${id}/download_m3u`;
+  const tbody = document.getElementById('ch-modal-rows');
+  if (!data.channels || !data.channels.length) {
+    tbody.innerHTML = '<tr><td colspan="3">Nema spremljenih kanala. Klikni "Povuci" prvo.</td></tr>';
+  } else {
+    tbody.innerHTML = data.channels.map(c => `
+      <tr>
+        <td><strong>${c.GuideNumber || '-'}</strong></td>
+        <td>${c.GuideName || '-'}</td>
+        <td><code style="font-size:11px; color:#0b5ed7; word-break:break-all;">${c.SourceURL || '-'}</code></td>
+      </tr>
+    `).join('');
+  }
+  document.getElementById('ch-modal').style.display = 'flex';
+}
+
 async function logout() {
   await fetch('/api/dev/logout', { method: 'POST' });
   location.href = '/';
 }
 loadInstances();
 </script>
+
+  <div id="ch-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:#fff; width:100%; max-width:860px; max-height:85vh; border-radius:8px; overflow:hidden; display:flex; flex-direction:column; box-shadow:0 10px 30px rgba(0,0,0,.25);">
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 18px; background:#f8f9fa; border-bottom:1px solid #dee2e6;">
+        <strong id="ch-modal-title">Kanali instance</strong>
+        <div style="display:flex; gap:8px;">
+          <a id="ch-modal-dl" href="#" style="padding:6px 12px; font-size:12px; background:#198754; color:#fff; text-decoration:none; border-radius:4px; font-weight:600;">Preuzmi M3U</a>
+          <button onclick="document.getElementById('ch-modal').style.display='none'" style="padding:6px 12px; font-size:12px; background:#6c757d; color:#fff; border:none; border-radius:4px; cursor:pointer;">Zatvori</button>
+        </div>
+      </div>
+      <div style="padding:14px 18px; overflow:auto;">
+        <table style="width:100%; border-collapse:collapse; font-size:13px;">
+          <thead>
+            <tr>
+              <th style="width:60px;">Br.</th>
+              <th>Naziv kanala</th>
+              <th>Izvor (URL)</th>
+            </tr>
+          </thead>
+          <tbody id="ch-modal-rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
 </body>
 </html>"""
     return _rts(html, user=_flask_session.get("dev_user", "superadmin"))
