@@ -81,6 +81,7 @@ cat << 'EOF' >> /root/plex-dvr-tuner/web/index.html
   <button onclick="t('rec',this);loadRec()">Snimke</button>
   <button onclick="t('lg',this)">Dnevnik</button>
   <button onclick="t('px',this)">Plex DVR</button>
+    <button onclick="t('px',this)">Info</button>
 </nav>
 <div id="p-st" class="p a">
   <div class="g">
@@ -140,7 +141,34 @@ cat << 'EOF' >> /root/plex-dvr-tuner/web/index.html
     <tr><th>XMLTV EPG</th><td><code id="pe">-</code></td></tr>
   </table>
 </div>
-<footer>Plex DVR Tuner — Direct Stream (bez transkodinga)</footer>
+
+  <div id="info-panel" style="display:none; padding:22px 24px; line-height:1.6; color:#2c3238;">
+    <h2 style="margin:0 0 12px; font-size:18px; color:#102a43; border-bottom:1px solid #e1e4e8; padding-bottom:8px;">
+      Autorska prava i uvjeti korištenja
+    </h2>
+    <p style="margin:0 0 12px; font-size:14px;">
+      &copy; 2026 <strong>Miroslav Milaković</strong>. Sva prava pridržana.
+    </p>
+    <p style="margin:0 0 10px; font-size:14px;">
+      Ovaj softver (<strong>Plex DVR Tuner</strong>) i prateća dokumentacija zaštićeni su autorskim pravima. Njegovo korištenje podliježe sljedećim uvjetima:
+    </p>
+    <ul style="margin:0 0 14px; padding-left:20px; font-size:14px;">
+      <li style="margin-bottom:6px;">
+        <strong>Isključivo nekomercijalna upotreba:</strong> Projekt je namijenjen isključivo za osobnu, edukativnu i nekomercijalnu upotrebu. Komercijalno korištenje, prodaja, iznajmljivanje ili ugrađivanje u plaćene usluge bez izričitog pisanog odobrenja autora je zabranjeno.
+      </li>
+      <li style="margin-bottom:6px;">
+        <strong>Zabrana neovlaštene distribucije streamova:</strong> Ovaj alat je isključivo mrežni emulator (poslužitelj sučelja) i ne sadrži niti isporučuje bilo kakav medijski sadržaj, IPTV liste ili streamove. Strogo je zabranjeno korištenje ovog softvera za neovlašteno distribuiranje, reemitiranje, dijeljenje ili javno prikazivanje zaštićenih online streamova i sadržaja trećih strana.
+      </li>
+      <li style="margin-bottom:6px;">
+        <strong>Odgovornost korisnika:</strong> Korisnik je isključivo odgovoran za zakonitost izvora koje povezuje sa sustavom te za poštivanje autorskih prava i važećih propisa u svojoj nadležnosti. Autor ne snosi odgovornost za eventualnu zloupotrebu softvera.
+      </li>
+      <li>
+        <strong>Bez jamstva:</strong> Softver se ustupa u stanju „kakav jest” (<em>as is</em>), bez ikakvih izričitih ili prešutnih jamstava.
+      </li>
+    </ul>
+  </div>
+
+  <footer>Plex DVR Tuner — Direct Stream (bez transkodinga)</footer>
 </div>
 <script>
 let all=[], editNum=null;
@@ -456,6 +484,47 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeDevModal();
+  });
+});
+</script>
+
+
+<script id="info-tab-script">
+document.addEventListener('DOMContentLoaded', () => {
+  const navBtns = Array.from(document.querySelectorAll('button, a, div')).filter(
+    el => el.children.length === 0 && ['Status','Kanali','Postavke i EPG','Snimke','Dnevnik','Plex DVR','Info'].includes(el.textContent.trim())
+  );
+  const infoBtn = navBtns.find(el => el.textContent.trim() === 'Info');
+  const infoPanel = document.getElementById('info-panel');
+  if (!infoBtn || !infoPanel) return;
+
+  infoBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    navBtns.forEach(b => b.classList.remove('active'));
+    infoBtn.classList.add('active');
+    // Sakrij sve susjedne panele unutar istog roditelja
+    Array.from(infoPanel.parentElement.children).forEach(ch => {
+      if (ch === infoPanel || ch.tagName === 'FOOTER' || ch.contains(infoBtn)) return;
+      if (ch.id !== 'info-panel' && !ch.classList.contains('hdr') && !ch.classList.contains('tabs')) {
+        ch.dataset.prevDisplay = ch.style.display;
+        ch.style.display = 'none';
+      }
+    });
+    infoPanel.style.display = 'block';
+  }, true);
+
+  navBtns.filter(el => el !== infoBtn).forEach(btn => {
+    btn.addEventListener('click', () => {
+      infoPanel.style.display = 'none';
+      infoBtn.classList.remove('active');
+      Array.from(infoPanel.parentElement.children).forEach(ch => {
+        if (ch.dataset && 'prevDisplay' in ch.dataset) {
+          ch.style.display = ch.dataset.prevDisplay;
+          delete ch.dataset.prevDisplay;
+        }
+      });
+    });
   });
 });
 </script>
