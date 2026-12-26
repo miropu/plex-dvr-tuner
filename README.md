@@ -1,3 +1,6 @@
+
+
+<img width="2048" height="2048" alt="Gemini_Generated_Image_3dcff10be0edaaf1" src="https://github.com/user-attachments/assets/0d2cf59f-2ea4-40e7-ab70-deb8bdcf4a58" />
 <img width="1439" height="654" alt="Slika zaslona 2026-12-26 u 14 58 35" src="https://github.com/user-attachments/assets/11bafa3b-c2d2-4098-bd5f-2b2016dcb483" />
 # Plex DVR Tuner
 
