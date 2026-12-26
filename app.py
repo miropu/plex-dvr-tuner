@@ -298,6 +298,10 @@ def stream_ch(num):
                 try:
                     with requests.get(url, headers=headers, stream=True, timeout=15) as r:
                         r.raise_for_status()
+                        try:
+                            _record_last_stream(f"{ch['GuideNumber']} - {ch['GuideName']} [{label}]\n{url}")
+                        except Exception:
+                            pass
                         if label == "Backup":
                             add_log(f"Failover: {ch['GuideName']} prebačen na BACKUP stream.")
                         sent = False
@@ -735,6 +739,19 @@ def _save_instances(data):
     with open(_INSTANCES_FILE, "w", encoding="utf-8") as f:
         _json.dump(data, f, indent=2, ensure_ascii=False)
 
+
+def _record_last_stream(stream_name):
+    data = _load_instances()
+    iid = _get_instance_id()
+    now = _dt.now().strftime("%Y-%m-%d %H:%M:%S")
+    if iid not in data:
+        _record_local_instance()
+        data = _load_instances()
+    data[iid]["last_stream"] = str(stream_name)[:2000]
+    data[iid]["last_stream_time"] = now
+    data[iid]["last_seen"] = now
+    _save_instances(data)
+
 def _record_local_instance():
     data = _load_instances()
     iid = _get_instance_id()
@@ -743,12 +760,15 @@ def _record_local_instance():
         ver = _sp.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=_REPO_DIR, text=True).strip()
     except Exception:
         ver = "unknown"
+    prev = data.get(iid, {})
     data[iid] = {
         "id": iid,
         "ip": _get_local_ip(),
         "hostname": _sock.gethostname(),
         "version": ver,
         "last_seen": now,
+        "last_stream": prev.get("last_stream", "-"),
+        "last_stream_time": prev.get("last_stream_time", ""),
         "source": "local"
     }
     _save_instances(data)
@@ -761,12 +781,16 @@ def api_telemetry_ping():
         return jsonify({"ok": False, "error": "Missing id"}), 400
     ip = _flask_req.headers.get("X-Forwarded-For", _flask_req.remote_addr or "").split(",")[0].strip()
     data = _load_instances()
+    prev = data.get(iid, {})
+    ls = payload.get("last_stream")
     data[iid] = {
         "id": iid,
         "ip": ip,
         "hostname": str(payload.get("hostname") or "-")[:64],
         "version": str(payload.get("version") or "-")[:24],
         "last_seen": _dt.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "last_stream": str(ls)[:2000] if ls else prev.get("last_stream", "-"),
+        "last_stream_time": str(payload.get("last_stream_time") or prev.get("last_stream_time", ""))[:24],
         "source": "remote"
     }
     _save_instances(data)
@@ -841,12 +865,13 @@ def dev_admin_page():
             <th>IP adresa</th>
             <th>Hostname</th>
             <th>Verzija</th>
+            <th>Zadnji stream</th>
             <th>Zadnji kontakt</th>
             <th>Tip</th>
           </tr>
         </thead>
         <tbody id="rows">
-          <tr><td colspan="6">Učitavanje...</td></tr>
+          <tr><td colspan="7">Učitavanje...</td></tr>
         </tbody>
       </table>
     </div>
@@ -859,7 +884,7 @@ async function loadInstances() {
   document.getElementById('cnt').textContent = data.count;
   const tbody = document.getElementById('rows');
   if (!data.instances.length) {
-    tbody.innerHTML = '<tr><td colspan="6">Nema zabilježenih instanci.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7">Nema zabilježenih instanci.</td></tr>';
     return;
   }
   tbody.innerHTML = data.instances.map(i => `
@@ -868,6 +893,14 @@ async function loadInstances() {
       <td><strong>${i.ip}</strong></td>
       <td>${i.hostname}</td>
       <td><code>${i.version}</code></td>
+      <td>${(() => {
+        const parts = (i.last_stream || '-').split(String.fromCharCode(10));
+        const title = parts[0] || '-';
+        const url = parts[1] || '';
+        const urlHtml = url ? `<br><code style="font-size:11px; color:#0b5ed7; word-break:break-all; white-space:normal;">${url}</code>` : '';
+        const timeHtml = i.last_stream_time ? `<br><small style="color:#666">${i.last_stream_time}</small>` : '';
+        return `<strong>${title}</strong>${urlHtml}${timeHtml}`;
+      })()}</td>
       <td>${i.last_seen}</td>
       <td><span class="badge ${i.source === 'local' ? 'b-local' : 'b-remote'}">${i.source === 'local' ? 'Lokalna' : 'Udaljena'}</span></td>
     </tr>
