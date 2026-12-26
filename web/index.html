@@ -72,6 +72,7 @@ cat << 'EOF' >> /root/plex-dvr-tuner/web/index.html
     </div>
   </div>
   <button class="btn" onclick="scanEpg()">Osvježi EPG</button>
+<button id="btn-upgrade" onclick="upgradeApp()" style="position:relative; margin-left:8px; padding:8px 14px; background:#6c757d; color:#fff; border:none; border-radius:4px; cursor:pointer;">Provjera verzije...<span id="upgrade-badge" style="display:none; position:absolute; top:-6px; right:-6px; background:#dc3545; color:#fff; font-size:11px; font-weight:bold; padding:2px 6px; border-radius:999px;"></span></button>
 </header>
 <nav>
   <button class="a" onclick="t('st',this)">Status</button>
@@ -228,5 +229,101 @@ async function loadEpgList(){
 }
 loadEpgList();
 </script>
+
+<script>
+async function checkVersion() {
+  try {
+    const res = await fetch('/api/version');
+    const data = await res.json();
+    if (data.update_available) {
+      const btn = document.getElementById('btn-upgrade');
+      if (btn) {
+        btn.style.display = 'inline-block';
+        btn.textContent = `Nadogradi (${data.local} → ${data.remote})`;
+      }
+    }
+  } catch (e) { console.warn('Provjera verzije:', e); }
+}
+async function upgradeApp() {
+  if (!confirm('Nadograditi Plex DVR Tuner na najnoviju verziju i restartati servis?')) return;
+  const btn = document.getElementById('btn-upgrade');
+  btn.disabled = true;
+  btn.textContent = 'Nadogradnja u tijeku...';
+  try {
+    const res = await fetch('/api/upgrade', { method: 'POST' });
+    const data = await res.json();
+    if (data.ok) {
+      alert('Nadogradnja uspješna! Stranica će se osvježiti.');
+      setTimeout(() => location.reload(), 4000);
+    } else {
+      alert('Greška: ' + (data.error || 'Nepoznato'));
+      btn.disabled = false;
+      btn.textContent = 'Nadogradi verziju';
+    }
+  } catch (e) {
+    alert('Restart u tijeku — osvježi stranicu za par sekundi.');
+    setTimeout(() => location.reload(), 4000);
+  }
+}
+document.addEventListener('DOMContentLoaded', checkVersion);
+</script>
+
+
+<script id="upgrade-script">
+async function checkVersion() {
+  const btn = document.getElementById('btn-upgrade');
+  const badge = document.getElementById('upgrade-badge');
+  if (!btn || !badge) return;
+  try {
+    const res = await fetch('/api/version');
+    const data = await res.json();
+    if (data.update_available) {
+      btn.style.background = '#28a745';
+      btn.title = `Dostupna je nova verzija (${data.local} → ${data.remote})`;
+      btn.childNodes[0].textContent = `Nova verzija (${data.remote})`;
+      badge.textContent = data.behind;
+      badge.style.display = 'inline-block';
+    } else {
+      btn.style.background = '#6c757d';
+      btn.title = `Verzija je ažurna (${data.local})`;
+      btn.childNodes[0].textContent = `Ažurno (${data.local})`;
+      badge.style.display = 'none';
+    }
+  } catch (e) {
+    btn.childNodes[0].textContent = 'Provjera neuspjela';
+  }
+}
+
+async function upgradeApp() {
+  const resVer = await fetch('/api/version').then(r => r.json()).catch(() => null);
+  if (resVer && !resVer.update_available) {
+    alert(`Već koristiš najnoviju verziju (${resVer.local}).`);
+    return;
+  }
+  if (!confirm('Dostupna je nova verzija. Želiš li nadograditi Plex DVR Tuner i restartati servis?')) return;
+  const btn = document.getElementById('btn-upgrade');
+  btn.disabled = true;
+  btn.childNodes[0].textContent = 'Nadogradnja...';
+  try {
+    const res = await fetch('/api/upgrade', { method: 'POST' });
+    const data = await res.json();
+    if (data.ok) {
+      alert('Nadogradnja uspješna! Stranica će se osvježiti.');
+      setTimeout(() => location.reload(), 4000);
+    } else {
+      alert('Greška: ' + (data.error || 'Nepoznato'));
+      btn.disabled = false;
+      checkVersion();
+    }
+  } catch (e) {
+    alert('Restart u tijeku — osvježi stranicu za par sekundi.');
+    setTimeout(() => location.reload(), 4000);
+  }
+}
+
+document.addEventListener('DOMContentLoaded', checkVersion);
+setInterval(checkVersion, 5 * 60 * 1000);
+</script>
+
 </body>
 </html>

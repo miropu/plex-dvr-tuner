@@ -624,6 +624,40 @@ def device_xml():
 </root>"""
     return Response(xml, mimetype="application/xml")
 
+
+import subprocess as _sp
+import threading as _th
+import time as _tm
+
+_REPO_DIR = "/root/plex-dvr-tuner"
+
+@app.route("/api/version", methods=["GET"])
+def api_version():
+    try:
+        local = _sp.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=_REPO_DIR, text=True).strip()
+        _sp.run(["git", "fetch", "origin", "main"], cwd=_REPO_DIR, stdout=_sp.DEVNULL, stderr=_sp.DEVNULL, timeout=15)
+        remote = _sp.check_output(["git", "rev-parse", "--short", "origin/main"], cwd=_REPO_DIR, text=True).strip()
+        behind = _sp.check_output(["git", "rev-list", "--count", "HEAD..origin/main"], cwd=_REPO_DIR, text=True).strip()
+        return jsonify({"local": local, "remote": remote, "update_available": int(behind) > 0, "behind": int(behind)})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+@app.route("/api/upgrade", methods=["POST"])
+def api_upgrade():
+    try:
+        pull = _sp.run(["git", "pull", "origin", "main"], cwd=_REPO_DIR, capture_output=True, text=True, timeout=60)
+        if pull.returncode != 0:
+            return jsonify({"ok": False, "error": pull.stderr or pull.stdout}), 500
+        _sp.run([f"{_REPO_DIR}/venv/bin/pip", "install", "-r", "requirements.txt", "-q"], cwd=_REPO_DIR, stdout=_sp.DEVNULL, stderr=_sp.DEVNULL, timeout=120)
+        def _restart():
+            _tm.sleep(1.5)
+            _sp.run(["systemctl", "restart", "plex-dvr-tuner"])
+        _th.Thread(target=_restart, daemon=True).start()
+        return jsonify({"ok": True, "output": pull.stdout})
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
 if __name__ == "__main__":
     load_config()
     load_channels()
