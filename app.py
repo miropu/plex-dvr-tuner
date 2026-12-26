@@ -658,6 +658,232 @@ def api_upgrade():
         return jsonify({"ok": False, "error": str(e)}), 500
 
 
+
+import hashlib as _hl
+import os as _os
+from flask import session as _flask_session, request as _flask_req
+
+if not app.secret_key:
+    app.secret_key = _os.environ.get("DEV_SECRET_KEY", "plex-dvr-tuner-dev-secret-2026")
+
+_DEV_USER = "superadmin"
+_DEV_PASS_HASH = _hl.sha256("miroslavmilakovic0107@".encode("utf-8")).hexdigest()
+
+@app.route("/api/dev/status", methods=["GET"])
+def api_dev_status():
+    return jsonify({"logged_in": bool(_flask_session.get("dev_logged_in")), "user": _flask_session.get("dev_user")})
+
+@app.route("/api/dev/login", methods=["POST"])
+def api_dev_login():
+    data = _flask_req.get_json(silent=True) or {}
+    user = (data.get("username") or "").strip()
+    pwd = data.get("password") or ""
+    if user == _DEV_USER and _hl.sha256(pwd.encode("utf-8")).hexdigest() == _DEV_PASS_HASH:
+        _flask_session["dev_logged_in"] = True
+        _flask_session["dev_user"] = user
+        return jsonify({"ok": True, "user": user})
+    return jsonify({"ok": False, "error": "Neispravno korisničko ime ili lozinka."}), 401
+
+@app.route("/api/dev/logout", methods=["POST"])
+def api_dev_logout():
+    _flask_session.pop("dev_logged_in", None)
+    _flask_session.pop("dev_user", None)
+    return jsonify({"ok": True})
+
+
+
+import json as _json
+import socket as _sock
+import uuid as _uuid
+from datetime import datetime as _dt
+from flask import redirect as _redirect, render_template_string as _rts
+
+_INSTANCES_FILE = "/root/plex-dvr-tuner/instances.json"
+_INSTANCE_ID_FILE = "/root/plex-dvr-tuner/.instance_id"
+
+def _get_instance_id():
+    if _os.path.exists(_INSTANCE_ID_FILE):
+        with open(_INSTANCE_ID_FILE, "r", encoding="utf-8") as f:
+            val = f.read().strip()
+            if val:
+                return val
+    val = str(_uuid.uuid4())[:8]
+    with open(_INSTANCE_ID_FILE, "w", encoding="utf-8") as f:
+        f.write(val)
+    return val
+
+def _get_local_ip():
+    try:
+        st = _sock.socket(_sock.AF_INET, _sock.SOCK_DGRAM)
+        st.connect(("8.8.8.8", 80))
+        ip = st.getsockname()[0]
+        st.close()
+        return ip
+    except Exception:
+        return "127.0.0.1"
+
+def _load_instances():
+    if not _os.path.exists(_INSTANCES_FILE):
+        return {}
+    try:
+        with open(_INSTANCES_FILE, "r", encoding="utf-8") as f:
+            return _json.load(f)
+    except Exception:
+        return {}
+
+def _save_instances(data):
+    with open(_INSTANCES_FILE, "w", encoding="utf-8") as f:
+        _json.dump(data, f, indent=2, ensure_ascii=False)
+
+def _record_local_instance():
+    data = _load_instances()
+    iid = _get_instance_id()
+    now = _dt.now().strftime("%Y-%m-%d %H:%M:%S")
+    try:
+        ver = _sp.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=_REPO_DIR, text=True).strip()
+    except Exception:
+        ver = "unknown"
+    data[iid] = {
+        "id": iid,
+        "ip": _get_local_ip(),
+        "hostname": _sock.gethostname(),
+        "version": ver,
+        "last_seen": now,
+        "source": "local"
+    }
+    _save_instances(data)
+
+@app.route("/api/telemetry/ping", methods=["POST"])
+def api_telemetry_ping():
+    payload = _flask_req.get_json(silent=True) or {}
+    iid = str(payload.get("id") or "").strip()[:32]
+    if not iid:
+        return jsonify({"ok": False, "error": "Missing id"}), 400
+    ip = _flask_req.headers.get("X-Forwarded-For", _flask_req.remote_addr or "").split(",")[0].strip()
+    data = _load_instances()
+    data[iid] = {
+        "id": iid,
+        "ip": ip,
+        "hostname": str(payload.get("hostname") or "-")[:64],
+        "version": str(payload.get("version") or "-")[:24],
+        "last_seen": _dt.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "source": "remote"
+    }
+    _save_instances(data)
+    return jsonify({"ok": True})
+
+@app.route("/api/dev/instances", methods=["GET"])
+def api_dev_instances():
+    if not _flask_session.get("dev_logged_in"):
+        return jsonify({"error": "Unauthorized"}), 401
+    _record_local_instance()
+    data = _load_instances()
+    items = sorted(data.values(), key=lambda x: x.get("last_seen", ""), reverse=True)
+    return jsonify({"count": len(items), "instances": items})
+
+@app.route("/admin", methods=["GET"])
+def dev_admin_page():
+    if not _flask_session.get("dev_logged_in"):
+        return _redirect("/")
+    _record_local_instance()
+    html = """<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Admin — Instalacije | Plex DVR Tuner</title>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:#e6e8ea;color:#2c3238;margin:0;padding:24px 12px}
+  .card{max-width:920px;margin:0 auto;background:#fff;border:1px solid #c9cfd4;border-radius:6px;box-shadow:0 2px 6px rgba(0,0,0,.08);overflow:hidden}
+  .hdr{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid #e1e4e8;background:#f8f9fa}
+  .hdr h1{margin:0;font-size:19px}
+  .hdr small{color:#666;display:block;margin-top:2px}
+  .btns{display:flex;gap:8px}
+  button,a.btn{padding:8px 14px;border:none;border-radius:4px;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block}
+  .btn-back{background:#6c757d;color:#fff}
+  .btn-out{background:#dc3545;color:#fff}
+  .btn-ref{background:#1a73b8;color:#fff}
+  .body{padding:20px}
+  .stat{display:inline-block;background:#f1f5f9;border:1px solid #d9e2ec;border-radius:6px;padding:12px 18px;margin-bottom:18px;min-width:190px}
+  .stat .lbl{font-size:11px;text-transform:uppercase;color:#627d98;font-weight:700}
+  .stat .val{font-size:26px;font-weight:700;margin-top:4px;color:#102a43}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #e9ecef}
+  th{background:#f8f9fa;font-size:12px;text-transform:uppercase;color:#555}
+  .badge{padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700}
+  .b-local{background:#d1e7dd;color:#0f5132}
+  .b-remote{background:#cfe2ff;color:#084298}
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="hdr">
+      <div>
+        <h1>Developer Admin — Instalacije</h1>
+        <small>Prijavljen kao: <strong>{{ user }}</strong></small>
+      </div>
+      <div class="btns">
+        <button class="btn-ref" onclick="loadInstances()">Osvježi</button>
+        <a class="btn btn-back" href="/">Natrag</a>
+        <button class="btn-out" onclick="logout()">Odjavi se</button>
+      </div>
+    </div>
+    <div class="body">
+      <div class="stat">
+        <div class="lbl">Ukupno instalacija</div>
+        <div class="val" id="cnt">-</div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>ID instance</th>
+            <th>IP adresa</th>
+            <th>Hostname</th>
+            <th>Verzija</th>
+            <th>Zadnji kontakt</th>
+            <th>Tip</th>
+          </tr>
+        </thead>
+        <tbody id="rows">
+          <tr><td colspan="6">Učitavanje...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+<script>
+async function loadInstances() {
+  const res = await fetch('/api/dev/instances');
+  if (res.status === 401) { location.href = '/'; return; }
+  const data = await res.json();
+  document.getElementById('cnt').textContent = data.count;
+  const tbody = document.getElementById('rows');
+  if (!data.instances.length) {
+    tbody.innerHTML = '<tr><td colspan="6">Nema zabilježenih instanci.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = data.instances.map(i => `
+    <tr>
+      <td><code>${i.id}</code></td>
+      <td><strong>${i.ip}</strong></td>
+      <td>${i.hostname}</td>
+      <td><code>${i.version}</code></td>
+      <td>${i.last_seen}</td>
+      <td><span class="badge ${i.source === 'local' ? 'b-local' : 'b-remote'}">${i.source === 'local' ? 'Lokalna' : 'Udaljena'}</span></td>
+    </tr>
+  `).join('');
+}
+async function logout() {
+  await fetch('/api/dev/logout', { method: 'POST' });
+  location.href = '/';
+}
+loadInstances();
+</script>
+</body>
+</html>"""
+    return _rts(html, user=_flask_session.get("dev_user", "superadmin"))
+
+
 if __name__ == "__main__":
     load_config()
     load_channels()

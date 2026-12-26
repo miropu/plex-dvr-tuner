@@ -9,3 +9,5 @@ channels.json
 
 channels.m3u
 config.json
+instances.json
+.instance_id

@@ -325,5 +325,140 @@ document.addEventListener('DOMContentLoaded', checkVersion);
 setInterval(checkVersion, 5 * 60 * 1000);
 </script>
 
+
+<!-- Skriveni Developer Login Modal -->
+<div id="dev-login-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:9999; align-items:center; justify-content:center;">
+  <div style="background:#fff; width:340px; max-width:92%; border-radius:8px; box-shadow:0 12px 32px rgba(0,0,0,0.25); padding:22px; font-family:inherit;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <h3 style="margin:0; font-size:17px; color:#111;">Developer prijava</h3>
+      <button type="button" onclick="closeDevModal()" style="background:none; border:none; font-size:20px; cursor:pointer; color:#666;">&times;</button>
+    </div>
+
+    <form id="dev-login-form" onsubmit="submitDevLogin(event)">
+      <div style="margin-bottom:10px;">
+        <label style="display:block; font-size:12px; color:#555; margin-bottom:4px;">Korisničko ime</label>
+        <input id="dev-user" type="text" autocomplete="username" required
+          style="width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid #ccc; border-radius:4px; font-size:14px;">
+      </div>
+      <div style="margin-bottom:12px;">
+        <label style="display:block; font-size:12px; color:#555; margin-bottom:4px;">Lozinka</label>
+        <input id="dev-pass" type="password" autocomplete="current-password" required
+          style="width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid #ccc; border-radius:4px; font-size:14px;">
+      </div>
+      <div id="dev-login-error" style="display:none; color:#dc3545; font-size:12px; margin-bottom:10px;"></div>
+      <button type="submit" style="width:100%; padding:9px; background:#0d6efd; color:#fff; border:none; border-radius:4px; font-size:14px; font-weight:600; cursor:pointer;">
+        Prijavi se
+      </button>
+    </form>
+
+    <div id="dev-logged-in-panel" style="display:none; text-align:center;">
+      <p style="font-size:14px; color:#198754; margin:6px 0 14px;">Prijavljen kao: <strong id="dev-active-user"></strong></p>
+      <a href="/admin" style="display:block; width:100%; box-sizing:border-box; padding:9px; margin-bottom:8px; background:#1a73b8; color:#fff; text-decoration:none; border-radius:4px; font-size:14px; font-weight:600;">
+        Otvori Admin stranicu
+      </a>
+      <button type="button" onclick="devLogout()" style="width:100%; padding:9px; background:#dc3545; color:#fff; border:none; border-radius:4px; font-size:14px; font-weight:600; cursor:pointer;">
+        Odjavi se
+      </button>
+    </div>
+  </div>
+</div>
+
+<script id="dev-login-script">
+function openDevModal() {
+  const modal = document.getElementById('dev-login-modal');
+  modal.style.display = 'flex';
+  refreshDevStatus();
+  setTimeout(() => {
+    const u = document.getElementById('dev-user');
+    if (u && u.offsetParent !== null) u.focus();
+  }, 50);
+}
+
+function closeDevModal() {
+  document.getElementById('dev-login-modal').style.display = 'none';
+  document.getElementById('dev-login-error').style.display = 'none';
+}
+
+async function refreshDevStatus() {
+  const form = document.getElementById('dev-login-form');
+  const panel = document.getElementById('dev-logged-in-panel');
+  const activeUser = document.getElementById('dev-active-user');
+  try {
+    const res = await fetch('/api/dev/status');
+    const data = await res.json();
+    if (data.logged_in) {
+      form.style.display = 'none';
+      panel.style.display = 'block';
+      activeUser.textContent = data.user || 'superadmin';
+    } else {
+      form.style.display = 'block';
+      panel.style.display = 'none';
+    }
+  } catch (e) {
+    form.style.display = 'block';
+    panel.style.display = 'none';
+  }
+}
+
+async function submitDevLogin(e) {
+  e.preventDefault();
+  const errBox = document.getElementById('dev-login-error');
+  errBox.style.display = 'none';
+  const username = document.getElementById('dev-user').value.trim();
+  const password = document.getElementById('dev-pass').value;
+  try {
+    const res = await fetch('/api/dev/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+    const data = await res.json();
+    if (data.ok) {
+      document.getElementById('dev-pass').value = '';
+      window.location.href = '/admin';
+      return;
+    } else {
+      errBox.textContent = data.error || 'Neispravna prijava.';
+      errBox.style.display = 'block';
+    }
+  } catch (err) {
+    errBox.textContent = 'Greška pri spajanju na server.';
+    errBox.style.display = 'block';
+  }
+}
+
+async function devLogout() {
+  await fetch('/api/dev/logout', { method: 'POST' });
+  refreshDevStatus();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  // Pronađi naslov "Plex DVR Tuner" i poveži dupli klik na ikonu neposredno uz njega
+  const titleEl = document.getElementById('dn');
+  if (titleEl) {
+    const iconDiv = titleEl.parentElement?.previousElementSibling;
+    const targets = [iconDiv, iconDiv?.querySelector('svg')].filter(Boolean);
+    targets.forEach(el => {
+      el.style.userSelect = 'none';
+      el.style.cursor = 'default';
+      el.addEventListener('dblclick', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openDevModal();
+      });
+    });
+  }
+
+  // Zatvaranje na klik izvan modala ili Escape
+  const modal = document.getElementById('dev-login-modal');
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) closeDevModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeDevModal();
+  });
+});
+</script>
+
 </body>
 </html>
