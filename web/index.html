@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>HDHomeRun — Plex DVR Tuner</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a73b8'/%3E%3Cpath d='M16 44L32 22l16 22M22 36h20M32 14v8' stroke='%23fff' stroke-width='4.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='32' cy='13' r='4' fill='%2372c7ff'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:#e6e8ea;color:#2c3238;margin:0;padding:18px 12px}
+.shell{max-width:960px;margin:0 auto;background:#fff;border:1px solid #c9cfd4;border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,.08);overflow:hidden}
+header{background:linear-gradient(180deg,#fdfdfd 0%,#efefef 100%);padding:14px 20px;border-bottom:1px solid #c9cfd4;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:38px;height:38px;border-radius:6px;background:#1a73b8;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.logo svg{width:26px;height:26px}
+.brand h1{margin:0;font-size:19px;font-weight:700;color:#1d2b36;letter-spacing:-.2px}
+.meta{font-size:12px;color:#5f6b75;margin-top:2px}
+nav{display:flex;background:#f4f6f8;border-bottom:1px solid #d1d6db;flex-wrap:wrap}
+nav button{flex:1;min-width:110px;padding:11px 10px;border:0;border-right:1px solid #e1e5e8;background:none;cursor:pointer;font-size:13px;font-weight:600;color:#4f5a63;border-bottom:3px solid transparent}
+nav button:last-child{border-right:0}
+nav button:hover{background:#ebeff2;color:#1a73b8}
+nav button.a{color:#1a73b8;border-bottom-color:#1a73b8;background:#fff}
+.p{padding:20px;display:none}.p.a{display:block}
+h3{margin:0 0 12px;font-size:14px;color:#3b464f;text-transform:uppercase;letter-spacing:.4px}
+table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid #e6e9ec}
+th{background:#f4f6f8;color:#4f5a63;font-weight:600;border-top:1px solid #e6e9ec}
+.btn{background:#1a73b8;color:#fff;border:0;padding:7px 13px;border-radius:3px;cursor:pointer;font-size:13px;font-weight:600}
+.btn:hover{background:#145d96}
+.btn-g{background:#2d8a4e}.btn-g:hover{background:#236e3e}
+.btn-r{background:#c93a3a}.btn-r:hover{background:#a52c2c}
+.btn-s{background:#6c757d}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:20px}
+.card{background:#f7f9fa;border:1px solid #dde2e6;padding:14px 16px;border-radius:3px}
+.card .lbl{font-size:11px;font-weight:700;color:#68737d;text-transform:uppercase;margin-bottom:6px}
+.card .val{font-size:20px;font-weight:700;color:#1d2b36}
+.log{background:#1b1f23;color:#d6dce2;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;padding:12px;border-radius:3px;max-height:360px;overflow-y:auto;line-height:1.5}
+input,select{width:100%;padding:7px 9px;border:1px solid #c5ccd3;border-radius:3px;font-size:13px;background:#fff}
+input:focus{outline:none;border-color:#1a73b8}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;background:#f7f9fa;padding:14px;border:1px solid #dde2e6;border-radius:3px;margin-bottom:16px}
+.form-row{margin-bottom:12px}.form-row label{display:block;font-size:12px;font-weight:600;color:#4f5a63;margin-bottom:4px}
+.msg{font-size:13px;color:#2d8a4e;margin-left:8px;font-weight:600}
+footer{text-align:center;padding:11px;font-size:11px;color:#74808a;background:#f7f9fa;border-top:1px solid #dde2e6}
+code{background:#eef1f4;padding:2px 6px;border-radius:3px;font-size:12px;color:#1d2b36;border:1px solid #dce1e6}
+.switch{position:relative;display:inline-block;width:40px;height:21px;vertical-align:middle}
+.switch input{opacity:0;width:0;height:0}
+.slider{position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background:#bfc7ce;transition:.2s;border-radius:21px}
+.slider:before{position:absolute;content:"";height:15px;width:15px;left:3px;bottom:3px;background:#fff;transition:.2s;border-radius:50%}
+input:checked + .slider{background:#2d8a4e}
+input:checked + .slider:before{transform:translateX(19px)}
+cat << 'EOF' >> /root/plex-dvr-tuner/web/index.html
+</style>
+</head>
+<body>
+<div class="shell">
+<header>
+  <div class="brand">
+    <div class="logo" title="HDHomeRun">
+      <svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 46L32 22l18 24M21 37h22M32 13v9"/>
+        <circle cx="32" cy="11" r="4" fill="#72c7ff" stroke="none"/>
+      </svg>
+    </div>
+    <div>
+      <h1 id="dn">Plex DVR Tuner</h1>
+      <div class="meta">Mrežni TV tuner | Model: HDHR5-4DT | ID: <span id="di">-</span></div>
+    </div>
+  </div>
+  <button class="btn" onclick="scanEpg()">Osvježi EPG</button>
+</header>
+<nav>
+  <button class="a" onclick="t('st',this)">Status</button>
+  <button onclick="t('ch',this)">Kanali</button>
+  <button onclick="t('set',this)">Postavke i EPG</button>
+  <button onclick="t('rec',this);loadRec()">Snimke</button>
+  <button onclick="t('lg',this)">Dnevnik</button>
+  <button onclick="t('px',this)">Plex DVR</button>
+</nav>
+<div id="p-st" class="p a">
+  <div class="g">
+    <div class="card"><div class="lbl">Ukupno kanala</div><div class="val" id="sc">0</div></div>
+    <div class="card"><div class="lbl">Aktivni tuneri</div><div class="val" id="st">0 / 4</div></div>
+    <div class="card"><div class="lbl">Status EPG-a</div><div class="val" id="se">-</div></div>
+  </div>
+  <h3>Aktivni prijenosi</h3>
+  <table><thead><tr><th>Kanal</th><th>Izvor</th><th>Klijent</th><th>Pokrenuto</th></tr></thead><tbody id="at"><tr><td colspan="4">Nema aktivnih tunera.</td></tr></tbody></table>
+</div>
+<div id="p-ch" class="p">
+  <h3 id="ch-form-title">Dodaj novi kanal</h3>
+  <div class="form-grid">
+    <div><input id="f-num" placeholder="Broj (npr. 100)"></div>
+    <div><input id="f-name" placeholder="Naziv (npr. Discovery)"></div>
+    <div><input id="f-grp" placeholder="Grupa (npr. Docu)"></div>
+    <div><input id="f-tvg" list="epg-list" placeholder="TVG ID (počni tipkati...)"><datalist id="epg-list"></datalist></div>
+    <div><select id="f-tuner"><option value="Auto">Tuner: Auto</option><option value="Tuner 1">Tuner 1</option><option value="Tuner 2">Tuner 2</option><option value="Tuner 3">Tuner 3</option><option value="Tuner 4">Tuner 4</option></select></div>
+    <div style="grid-column:1/-1"><input id="f-url" placeholder="Glavni Stream URL (http://...)"></div>
+    <div style="grid-column:1/-1"><input id="f-backup" placeholder="Backup Stream URL (opcionalno, http://...)"></div>
+    <div style="grid-column:1/-1"><input id="f-logo" placeholder="Logo URL (opcionalno, https://.../logo.png)"></div>
+    <div style="grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button class="btn btn-g" onclick="saveChannel()">Spremi kanal</button>
+      <button class="btn btn-s" id="btn-cancel" style="display:none" onclick="resetForm()">Odustani</button>
+      <span id="ch-msg" class="msg"></span>
+    </div>
+  </div>
+  <input id="q" placeholder="Pretraži kanale..." oninput="rc()" style="margin-bottom:8px">
+  <table><thead><tr><th>Stream</th><th>#</th><th>Naziv</th><th>Grupa</th><th>TVG ID</th><th>Tuner</th><th>Akcije</th></tr></thead><tbody id="cb"></tbody></table>
+</div>
+<div id="p-set" class="p">
+  <h3>Postavke uređaja, EPG-a i M3U</h3>
+  <div class="form-row"><label>Naziv uređaja</label><input id="s-name"></div>
+  <div class="form-row"><label>Base URL (IP:port ovog servera za Plex)</label><input id="s-base"></div>
+  <div class="form-row"><label>Broj tunera</label><input id="s-tuners" type="number" min="1" max="100"></div>
+  <div class="form-row"><label>EPG XMLTV izvor 1</label><input id="s-epg-1" placeholder="https://.../epg1.xml.gz"></div>
+  <div class="form-row"><label>EPG XMLTV izvor 2</label><input id="s-epg-2" placeholder="https://.../epg2.xml.gz"></div>
+  <div class="form-row"><label>EPG XMLTV izvor 3</label><input id="s-epg-3" placeholder="https://.../epg3.xml.gz"></div>
+  <div class="form-row"><label>Osvježavanje EPG-a (sati)</label><input id="s-epg-h" type="number" min="1"></div>
+  <div class="form-row"><label>M3U izvor (URL ili lokalna putanja)</label><input id="s-m3u" placeholder="channels.m3u"></div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <button class="btn btn-g" onclick="saveSettings()">Spremi postavke</button>
+    <button class="btn" onclick="importM3u()">Uvezi kanale iz M3U</button>
+    <span id="s-msg" class="msg"></span>
+  </div>
+</div>
+<div id="p-rec" class="p">
+  <h3 style="margin-top:0">Snimljene emisije (DVR)</h3>
+  <table><thead><tr><th>Datoteka</th><th>Veličina</th><th>Status</th><th>Akcije</th></tr></thead><tbody id="rec-body"><tr><td colspan="4">Nema snimki.</td></tr></tbody></table>
+</div>
+<div id="p-lg" class="p"><div class="log" id="lb">Učitavanje...</div></div>
+<div id="p-px" class="p">
+  <p style="font-size:13px;margin-top:0">U Plexu idi na <b>Postavke → Live TV & DVR → Postavi Plex DVR</b>:</p>
+  <table>
+    <tr><th>Adresa tunera</th><td><code id="pb">-</code></td></tr>
+    <tr><th>Lineup JSON</th><td><code id="pl">-</code></td></tr>
+    <tr><th>XMLTV EPG</th><td><code id="pe">-</code></td></tr>
+  </table>
+</div>
+<footer>Plex DVR Tuner — Direct Stream (bez transkodinga)</footer>
+</div>
+<script>
+let all=[], editNum=null;
+function t(n,b){document.querySelectorAll('.p,.a').forEach(e=>e.classList.remove('a'));document.getElementById('p-'+n).classList.add('a');b.classList.add('a')}
+function flash(id,text,err=false){const e=document.getElementById(id);e.style.color=err?'#c93a3a':'#2d8a4e';e.textContent=text;setTimeout(()=>e.textContent='',3000)}
+async function ls(){
+  const d=await(await fetch('/api/status')).json();
+  dn.textContent=d.friendly_name;di.textContent=d.device_id;sc.textContent=d.channel_count;
+  st.textContent=d.active_tuners.length+' / '+d.tuner_count;
+  se.textContent=d.epg.status+(d.epg.size_kb?' ('+d.epg.size_kb+' KB)':'');
+  pb.textContent=d.base_url;pl.textContent=d.base_url+'/lineup.json';pe.textContent=d.base_url+'/epg.xml';
+  at.innerHTML=d.active_tuners.length?d.active_tuners.map(x=>`<tr><td>${x.channel_num} - ${x.channel_name}</td><td>${x.source||'Glavni'}</td><td>${x.client_ip}</td><td>${x.started_at}</td></tr>`).join(''):'<tr><td colspan="4">Nema aktivnih tunera.</td></tr>';
+}
+async function lc(){all=await(await fetch('/api/channels')).json();rc()}
+function rc(){
+  const f=q.value.toLowerCase();
+  cb.innerHTML=all.filter(c=>c.GuideName.toLowerCase().includes(f)||(c.Group||'').toLowerCase().includes(f)).map(c=>{
+    const on = c.Enabled !== false;
+    const bkp = c.BackupURL ? ' <small style="color:#2d8a4e">(+backup)</small>' : '';
+    return `<tr class="${on?'':'dim'}"><td><label class="switch"><input type="checkbox" ${on?'checked':''} onchange="toggleCh('${c.GuideNumber}')"><span class="slider"></span></label></td><td>${c.GuideNumber}</td><td style="display:flex;align-items:center;gap:8px">${c.Logo?`<img src="${c.Logo}" style="height:22px;max-width:44px;object-fit:contain;border-radius:2px" onerror="this.style.display='none'">`:""}<span>${c.GuideName}${bkp}</span></td><td>${c.Group||'-'}</td><td>${c.TvgId||'-'}</td><td><span style="background:#eef1f4;padding:2px 6px;border-radius:3px;font-size:12px">${c.Tuner||'Auto'}</span></td><td style="white-space:nowrap"><button class="btn" style="padding:4px 8px" onclick="editCh('${c.GuideNumber}')">Uredi</button> <button class="btn btn-r" style="padding:4px 8px" onclick="delCh('${c.GuideNumber}')">Obriši</button></td></tr>`;
+  }).join('');
+}
+async function toggleCh(num){await fetch('/api/channels/'+encodeURIComponent(num)+'/toggle',{method:'POST'});lc();ll()}
+function editCh(num){
+  const c=all.find(x=>x.GuideNumber===num); if(!c) return;
+  editNum=num; document.getElementById('ch-form-title').textContent='Uredi kanal #'+num;
+  document.getElementById('f-num').value=c.GuideNumber; document.getElementById('f-name').value=c.GuideName;
+  document.getElementById('f-grp').value=c.Group||''; document.getElementById('f-tvg').value=c.TvgId||'';
+  document.getElementById('f-url').value=c.SourceURL||''; document.getElementById('f-backup').value=c.BackupURL||''; document.getElementById('f-logo').value=c.Logo||''; document.getElementById('f-tuner').value=c.Tuner||'Auto';
+  document.getElementById('btn-cancel').style.display='inline-block';
+}
+function resetForm(){editNum=null;document.getElementById('ch-form-title').textContent='Dodaj novi kanal';['f-num','f-name','f-grp','f-tvg','f-url','f-backup','f-logo'].forEach(i=>document.getElementById(i).value='');document.getElementById('f-tuner').value='Auto'; document.getElementById('btn-cancel').style.display='none'}
+async function saveChannel(){
+  const body={GuideNumber:document.getElementById('f-num').value,GuideName:document.getElementById('f-name').value,Group:document.getElementById('f-grp').value,TvgId:document.getElementById('f-tvg').value,SourceURL:document.getElementById('f-url').value,BackupURL:document.getElementById('f-backup').value,Logo:document.getElementById('f-logo').value,Tuner:document.getElementById('f-tuner').value};
+  const r=await fetch(editNum?'/api/channels/'+encodeURIComponent(editNum):'/api/channels',{method:editNum?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const d=await r.json(); if(!r.ok) return flash('ch-msg',d.error||'Greška',true);
+  flash('ch-msg',editNum?'Kanal ažuriran!':'Kanal dodan!'); resetForm(); lc(); ls(); ll();
+}
+async function delCh(num){if(!confirm('Obrisati kanal #'+num+'?')) return; await fetch('/api/channels/'+encodeURIComponent(num),{method:'DELETE'}); lc(); ls(); ll()}
+async function loadSettings(){
+  const d=await(await fetch('/api/settings')).json();
+  document.getElementById('s-name').value=d.friendly_name||''; document.getElementById('s-base').value=d.base_url||'';
+  document.getElementById('s-tuners').value=d.tuner_count||4; document.getElementById('s-epg-1').value=d.epg_source_1||d.epg_source||'';
+  document.getElementById('s-epg-2').value=d.epg_source_2||''; document.getElementById('s-epg-3').value=d.epg_source_3||'';
+  document.getElementById('s-epg-h').value=d.epg_refresh_hours||6; document.getElementById('s-m3u').value=d.m3u_source||'';
+}
+async function saveSettings(){
+  const body={friendly_name:document.getElementById('s-name').value,base_url:document.getElementById('s-base').value,tuner_count:document.getElementById('s-tuners').value,epg_source_1:document.getElementById('s-epg-1').value,epg_source_2:document.getElementById('s-epg-2').value,epg_source_3:document.getElementById('s-epg-3').value,epg_refresh_hours:document.getElementById('s-epg-h').value,m3u_source:document.getElementById('s-m3u').value};
+  await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); flash('s-msg','Postavke spremljene!'); ls(); ll();
+}
+async function importM3u(){if(!confirm('Zamijeniti trenutne kanale s M3U listom?')) return; await saveSettings(); const d=await(await fetch('/api/import_m3u',{method:'POST'})).json(); flash('s-msg','Uvezeno '+d.channel_count+' kanala!'); lc(); ls(); ll()}
+async function ll(){const d=await(await fetch('/api/logs')).json();lb.innerHTML=d.map(l=>l.replace(/</g,'&lt;')).join('<br>')}
+async function scanEpg(){await fetch('/api/scan',{method:'POST'});setTimeout(()=>{ls();ll()},500)}
+ls();lc();loadSettings();ll();setInterval(()=>{ls();ll()},5000);
+
+async function startRec(num){
+  const r=await fetch('/api/recordings/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({channel_num:num})});
+  const d=await r.json();
+  alert(r.ok ? 'Snimanje pokrenuto: '+d.filename : (d.error||'Greška'));
+  loadRec();
+}
+async function stopRec(num){
+  const r=await fetch('/api/recordings/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({channel_num:num})});
+  const d=await r.json();
+  alert(r.ok ? 'Snimanje zaustavljeno: '+d.filename : (d.error||'Greška'));
+  loadRec();
+}
+async function loadRec(){
+  const list=await(await fetch('/api/recordings')).json();
+  const tb=document.getElementById('rec-body');
+  if(!tb) return;
+  tb.innerHTML=list.length?list.map(x=>`<tr><td>${x.name}</td><td>${x.size_mb} MB</td><td>${x.recording?'<b style="color:#c93a3a">● Snima se</b>':'Spremno'}</td><td style="white-space:nowrap"><a class="btn" style="padding:4px 8px;text-decoration:none" href="/api/recordings/${encodeURIComponent(x.name)}">Preuzmi</a> <button class="btn btn-r" style="padding:4px 8px" onclick="delRec('${x.name}')">Obriši</button></td></tr>`).join(''):'<tr><td colspan="4">Nema snimki.</td></tr>';
+}
+async function delRec(name){
+  if(!confirm('Obrisati snimku '+name+'?')) return;
+  await fetch('/api/recordings/'+encodeURIComponent(name),{method:'DELETE'});
+  loadRec();
+}
+
+async function loadEpgList(){
+  try{
+    const ids = await (await fetch('/api/epg_channels')).json();
+    const dl = document.getElementById('epg-list');
+    if(dl) dl.innerHTML = ids.map(id => `<option value="${id}">`).join('');
+  }catch(e){}
+}
+loadEpgList();
+</script>
+</body>
+</html>

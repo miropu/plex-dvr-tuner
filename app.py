@@ -1,0 +1,623 @@
+import gzip, json, os, re, threading, time
+import xml.etree.ElementTree as ET
+from collections import deque
+from datetime import datetime
+from flask import Flask, Response, jsonify, request, send_from_directory
+import requests
+
+app = Flask(__name__, static_folder="web", static_url_path="")
+CONFIG_FILE = "config.json"
+CHANNELS_FILE = "channels.json"
+EPG_CACHE_FILE = "epg_cache.xml"
+
+config, channels, active_tuners = {}, [], {}
+logs = deque(maxlen=100)
+epg_info = {"last_updated": None, "status": "Nije učitano", "size_kb": 0}
+lock = threading.Lock()
+
+def add_log(msg):
+    entry = f"[{datetime.now().strftime('%H:%M:%S')}] {msg}"
+    print(entry, flush=True)
+    with lock:
+        logs.appendleft(entry)
+
+def load_config():
+    global config
+    with open(CONFIG_FILE, "r", encoding="utf-8") as f:
+        config = json.load(f)
+    if "epg_source" in config and "epg_source_1" not in config:
+        config["epg_source_1"] = config.get("epg_source", "")
+
+def save_config():
+    with open(CONFIG_FILE, "w", encoding="utf-8") as f:
+        json.dump(config, f, indent=2, ensure_ascii=False)
+
+def load_channels():
+    global channels
+    base = config["base_url"].rstrip("/")
+    if os.path.exists(CHANNELS_FILE):
+        with open(CHANNELS_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        for c in data:
+            c["URL"] = f"{base}/stream/{c['GuideNumber']}"
+            c.setdefault("BackupURL", "")
+            c.setdefault("Enabled", True)
+        with lock:
+            channels = data
+        add_log(f"Učitano {len(data)} kanala iz {CHANNELS_FILE}.")
+    else:
+        parse_m3u(save=True)
+
+def save_channels():
+    base = config["base_url"].rstrip("/")
+    with lock:
+        for c in channels:
+            c["URL"] = f"{base}/stream/{c['GuideNumber']}"
+            c.setdefault("BackupURL", "")
+            c.setdefault("Enabled", True)
+        with open(CHANNELS_FILE, "w", encoding="utf-8") as f:
+            json.dump(channels, f, indent=2, ensure_ascii=False)
+
+def parse_m3u(save=True):
+    global channels
+    src = config.get("m3u_source", "").strip()
+    if not src:
+        return add_log("M3U izvor nije definiran.")
+    try:
+        if src.startswith(("http://", "https://")):
+            r = requests.get(src, headers={"User-Agent": config.get("user_agent", "Mozilla/5.0")}, timeout=15)
+            r.raise_for_status()
+            content = r.text
+        else:
+            with open(src, "r", encoding="utf-8") as f:
+                content = f.read()
+        parsed, cur, num = [], {}, 1
+        base = config["base_url"].rstrip("/")
+        for line in (l.strip() for l in content.splitlines() if l.strip()):
+            if line.startswith("#EXTINF:"):
+                tvg = re.search(r'tvg-id="([^"]*)"', line)
+                grp = re.search(r'group-title="([^"]*)"', line)
+                logo = re.search(r'tvg-logo="([^"]*)"', line)
+                cur = {
+                    "GuideNumber": str(num),
+                    "GuideName": line.split(",")[-1].strip(),
+                    "TvgId": tvg.group(1) if tvg else "",
+                    "Group": grp.group(1) if grp else "Općenito",
+                    "Logo": logo.group(1) if logo else "",
+                    "BackupURL": "",
+                    "Enabled": True,
+                }
+            elif not line.startswith("#") and cur:
+                cur["SourceURL"] = line
+                cur["URL"] = f"{base}/stream/{cur['GuideNumber']}"
+                parsed.append(cur)
+                cur, num = {}, num + 1
+        with lock:
+            channels = parsed
+        if save:
+            save_channels()
+        add_log(f"Uvezeno {len(parsed)} kanala iz M3U.")
+    except Exception as e:
+        add_log(f"Greška M3U: {e}")
+
+def refresh_epg():
+    sources = [
+        config.get("epg_source_1", config.get("epg_source", "")).strip(),
+        config.get("epg_source_2", "").strip(),
+        config.get("epg_source_3", "").strip(),
+    ]
+    active_sources = [s for s in sources if s]
+    if not active_sources:
+        with lock: epg_info["status"] = "Nije definiran"
+        return
+    with lock: epg_info["status"] = "Osvježavanje..."
+    merged_tv = ET.Element("tv")
+    seen_channels, ok_count, total_progs = set(), 0, 0
+    for idx, src in enumerate(active_sources, start=1):
+        try:
+            if src.startswith(("http://", "https://")):
+                r = requests.get(src, headers={"User-Agent": config.get("user_agent", "Mozilla/5.0")}, timeout=60)
+                r.raise_for_status()
+                data = r.content
+            else:
+                with open(src, "rb") as f: data = f.read()
+            if src.endswith(".gz") or data[:2] == b"\x1f\x8b":
+                data = gzip.decompress(data)
+            root = ET.fromstring(data)
+            for ch in root.findall("channel"):
+                cid = ch.attrib.get("id", "")
+                if cid and cid not in seen_channels:
+                    seen_channels.add(cid)
+                    merged_tv.append(ch)
+            for prog in root.findall("programme"):
+                merged_tv.append(prog)
+                total_progs += 1
+            ok_count += 1
+            add_log(f"EPG izvor #{idx} učitan uspješno.")
+        except Exception as e:
+            add_log(f"Greška EPG #{idx} ({src}): {e}")
+    if ok_count == 0:
+        with lock: epg_info["status"] = "Greška"
+        return
+    try:
+        xml_bytes = ET.tostring(merged_tv, encoding="utf-8", xml_declaration=True)
+        with open(EPG_CACHE_FILE, "wb") as f: f.write(xml_bytes)
+        with lock:
+            epg_info.update({
+                "last_updated": datetime.now().strftime("%d.%m.%Y. %H:%M"),
+                "status": f"Aktivan ({ok_count}/{len(active_sources)})",
+                "size_kb": round(len(xml_bytes) / 1024, 1),
+            })
+        add_log(f"Spojeno {ok_count} EPG izvora ({len(seen_channels)} kanala, {total_progs} emisija, {epg_info['size_kb']} KB).")
+    except Exception as e:
+        with lock: epg_info["status"] = "Greška"
+        add_log(f"Greška pri spremanju EPG-a: {e}")
+
+def epg_loop():
+    while True:
+        time.sleep(max(1, int(config.get("epg_refresh_hours", 6))) * 3600)
+        refresh_epg()
+
+@app.route("/")
+def index(): return send_from_directory("web", "index.html")
+
+@app.route("/discover.json")
+def discover():
+    base = config["base_url"].rstrip("/")
+    return jsonify({"FriendlyName": config.get("friendly_name", "Plex DVR Tuner"), "ModelNumber": "HDHR5-4DT", "FirmwareName": "hdhomerun5_dvr", "FirmwareVersion": "20261201", "DeviceID": config.get("device_id", "1234ABCD"), "DeviceAuth": "customauth", "BaseURL": base, "LineupURL": f"{base}/lineup.json", "TunerCount": int(config.get("tuner_count", 4))})
+
+@app.route("/lineup_status.json")
+def lineup_status(): return jsonify({"ScanInProgress": 0, "ScanPossible": 1, "Source": "Antenna", "SourceList": ["Antenna"]})
+
+@app.route("/lineup.json")
+def lineup():
+    with lock:
+        return jsonify([
+            {"GuideNumber": c["GuideNumber"], "GuideName": c["GuideName"], "URL": c["URL"]}
+            for c in channels if c.get("Enabled", True)
+        ])
+
+EPG_FILTERED_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "epg_filtered.xml")
+
+def rebuild_filtered_epg():
+    if not os.path.exists(EPG_CACHE_FILE):
+        return False
+    allowed = set()
+    logos = {}
+    for ch in channels:
+        if ch.get("Enabled", True) and ch.get("TvgId"):
+            tid = ch["TvgId"].strip().lower()
+            allowed.add(tid)
+            if ch.get("Logo"):
+                logos[tid] = ch["Logo"].strip()
+    if not allowed:
+        with open(EPG_FILTERED_FILE, "w", encoding="utf-8") as out_f:
+            out_f.write('<?xml version="1.0" encoding="utf-8"?><tv></tv>')
+        return True
+
+    keep = False
+    tag_type = None
+    icon_added = False
+    current_cid = ""
+    with open(EPG_CACHE_FILE, "r", encoding="utf-8", errors="ignore") as f,          open(EPG_FILTERED_FILE, "w", encoding="utf-8") as out_f:
+        out_f.write('<?xml version="1.0" encoding="utf-8"?>' + chr(10) + '<tv>' + chr(10))
+        for line in f:
+            s = line.lstrip()
+            if s.startswith("<channel "):
+                m = re.search(r'id="([^"]+)"', s)
+                current_cid = m.group(1).strip().lower() if m else ""
+                keep = bool(current_cid in allowed)
+                tag_type = "channel"
+                icon_added = False
+                if keep:
+                    out_f.write(line.rstrip() + chr(10))
+                    if current_cid in logos:
+                        out_f.write(f'  <icon src="{logos[current_cid]}" />' + chr(10))
+                        icon_added = True
+                if "</channel>" in line:
+                    keep = False
+                    tag_type = None
+            elif s.startswith("<programme "):
+                m = re.search(r'channel="([^"]+)"', s)
+                keep = bool(m and m.group(1).strip().lower() in allowed)
+                tag_type = "programme"
+                if keep:
+                    out_f.write(line.rstrip() + chr(10))
+                if "</programme>" in line:
+                    keep = False
+                    tag_type = None
+            elif keep:
+                if tag_type == "channel" and s.startswith("<icon "):
+                    if not icon_added:
+                        fixed = line.rstrip().replace("https://www.a1.hr/rasporedhttps://", "https://")
+                        out_f.write(fixed + chr(10))
+                        icon_added = True
+                else:
+                    out_f.write(line.rstrip() + chr(10))
+                if (tag_type == "channel" and "</channel>" in line) or (tag_type == "programme" and "</programme>" in line):
+                    keep = False
+                    tag_type = None
+        out_f.write('</tv>' + chr(10))
+    return True
+
+@app.route("/epg.xml")
+def serve_epg():
+    if not os.path.exists(EPG_CACHE_FILE):
+        return Response("EPG nije preuzet.", status=404)
+    # Ponovno generiraj samo ako filtrirana datoteka ne postoji ili je starija od epg_cache.xml / channels.json
+    ch_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "channels.json")
+    need_rebuild = not os.path.exists(EPG_FILTERED_FILE)
+    if not need_rebuild:
+        fmtime = os.path.getmtime(EPG_FILTERED_FILE)
+        if os.path.getmtime(EPG_CACHE_FILE) > fmtime:
+            need_rebuild = True
+        elif os.path.exists(ch_file) and os.path.getmtime(ch_file) > fmtime:
+            need_rebuild = True
+    if need_rebuild:
+        rebuild_filtered_epg()
+    return send_from_directory(os.path.dirname(os.path.abspath(__file__)), "epg_filtered.xml", mimetype="application/xml")
+
+@app.route("/stream/<num>")
+def stream_ch(num):
+    with lock: ch = next((c for c in channels if c["GuideNumber"] == num), None)
+    if not ch: return Response("Kanal nije pronađen", status=404)
+    if not ch.get("Enabled", True): return Response("Kanal je privremeno ugašen", status=503)
+
+    tid, ip = f"{num}-{time.time()}", request.remote_addr
+    sources = [("Glavni", ch["SourceURL"])]
+    if ch.get("BackupURL", "").strip():
+        sources.append(("Backup", ch["BackupURL"].strip()))
+
+    with lock:
+        active_tuners[tid] = {
+            "channel_num": ch["GuideNumber"],
+            "channel_name": ch["GuideName"],
+            "client_ip": ip,
+            "started_at": datetime.now().strftime("%H:%M:%S"),
+            "source": "Glavni",
+        }
+    add_log(f"Plex ({ip}) pokrenuo {ch['GuideNumber']} - {ch['GuideName']}")
+    headers = {"User-Agent": config.get("user_agent", "Mozilla/5.0")}
+
+    def gen():
+        try:
+            for label, url in sources:
+                with lock:
+                    if tid in active_tuners:
+                        active_tuners[tid]["source"] = label
+                try:
+                    with requests.get(url, headers=headers, stream=True, timeout=15) as r:
+                        r.raise_for_status()
+                        if label == "Backup":
+                            add_log(f"Failover: {ch['GuideName']} prebačen na BACKUP stream.")
+                        sent = False
+                        for chunk in r.iter_content(chunk_size=65536):
+                            if chunk:
+                                sent = True
+                                yield chunk
+                        if sent:
+                            return
+                except Exception as e:
+                    add_log(f"Greška ({label}) za {ch['GuideName']}: {e}")
+        finally:
+            with lock: active_tuners.pop(tid, None)
+            add_log(f"Zatvoren tuner {ch['GuideName']} ({ip})")
+
+    return Response(gen(), mimetype="video/mp2t")
+
+@app.route("/api/status")
+def api_status():
+    with lock:
+        return jsonify({
+            "friendly_name": config.get("friendly_name", "Plex DVR Tuner"),
+            "device_id": config.get("device_id", "1234ABCD"),
+            "tuner_count": config.get("tuner_count", 4),
+            "active_tuners": list(active_tuners.values()),
+            "channel_count": len(channels),
+            "epg": epg_info,
+            "base_url": config["base_url"]
+        })
+
+@app.route("/api/channels", methods=["GET", "POST"])
+def api_channels():
+    if request.method == "GET":
+        with lock: return jsonify(list(channels))
+    d = request.json or {}
+    num = str(d.get("GuideNumber", "")).strip()
+    name = str(d.get("GuideName", "")).strip()
+    src = str(d.get("SourceURL", "")).strip()
+    if not num or not name or not src:
+        return jsonify({"error": "Broj, naziv i glavni stream URL su obavezni."}), 400
+    with lock:
+        if any(c["GuideNumber"] == num for c in channels):
+            return jsonify({"error": f"Kanal s brojem {num} već postoji."}), 400
+        channels.append({
+            "GuideNumber": num,
+            "GuideName": name,
+            "Group": str(d.get("Group", "Općenito")).strip() or "Općenito",
+            "TvgId": str(d.get("TvgId", "")).strip(),
+            "Logo": str(d.get("Logo", "")).strip(),
+            "SourceURL": src,
+            "BackupURL": str(d.get("BackupURL", "")).strip(),
+            "Enabled": bool(d.get("Enabled", True)),
+            "URL": f"{config['base_url'].rstrip('/')}/stream/{num}"
+        })
+        channels.sort(key=lambda x: float(x["GuideNumber"]) if x["GuideNumber"].replace(".", "", 1).isdigit() else 999999)
+    save_channels()
+    add_log(f"Dodan kanal: {num} - {name}")
+    return jsonify({"status": "ok"})
+
+@app.route("/api/channels/<num>", methods=["PUT", "DELETE"])
+def api_channel_item(num):
+    if request.method == "DELETE":
+        with lock:
+            idx = next((i for i, c in enumerate(channels) if c["GuideNumber"] == num), None)
+            if idx is None: return jsonify({"error": "Kanal nije pronađen."}), 404
+            removed = channels.pop(idx)
+        save_channels()
+        add_log(f"Obrisan kanal: {removed['GuideNumber']} - {removed['GuideName']}")
+        return jsonify({"status": "ok"})
+    d = request.json or {}
+    new_num = str(d.get("GuideNumber", num)).strip()
+    with lock:
+        ch = next((c for c in channels if c["GuideNumber"] == num), None)
+        if not ch: return jsonify({"error": "Kanal nije pronađen."}), 404
+        if new_num != num and any(c["GuideNumber"] == new_num for c in channels):
+            return jsonify({"error": f"Kanal s brojem {new_num} već postoji."}), 400
+        ch.update({
+            "GuideNumber": new_num,
+            "GuideName": str(d.get("GuideName", ch["GuideName"])).strip(),
+            "Group": str(d.get("Group", ch["Group"])).strip() or "Općenito",
+            "TvgId": str(d.get("TvgId", ch["TvgId"])).strip(),
+            "Logo": str(d.get("Logo", ch.get("Logo", ""))).strip(),
+            "SourceURL": str(d.get("SourceURL", ch["SourceURL"])).strip(),
+            "BackupURL": str(d.get("BackupURL", ch.get("BackupURL", ""))).strip(),
+            "Enabled": bool(d.get("Enabled", ch.get("Enabled", True))),
+            "URL": f"{config['base_url'].rstrip('/')}/stream/{new_num}"
+        })
+        channels.sort(key=lambda x: float(x["GuideNumber"]) if x["GuideNumber"].replace(".", "", 1).isdigit() else 999999)
+    save_channels()
+    add_log(f"Ažuriran kanal: {ch['GuideNumber']} - {ch['GuideName']}")
+    return jsonify({"status": "ok"})
+
+@app.route("/api/channels/<num>/toggle", methods=["POST"])
+def api_channel_toggle(num):
+    with lock:
+        ch = next((c for c in channels if c["GuideNumber"] == num), None)
+        if not ch: return jsonify({"error": "Kanal nije pronađen."}), 404
+        ch["Enabled"] = not ch.get("Enabled", True)
+        state = ch["Enabled"]
+    save_channels()
+    add_log(f"Kanal {ch['GuideNumber']} - {ch['GuideName']} {'UKLJUČEN' if state else 'UGAŠEN'}.")
+    return jsonify({"status": "ok", "Enabled": state})
+
+@app.route("/api/settings", methods=["GET", "POST"])
+def api_settings():
+    if request.method == "GET":
+        with lock: return jsonify(config)
+    d = request.json or {}
+    with lock:
+        for k in ["friendly_name", "base_url", "device_id", "m3u_source", "epg_source_1", "epg_source_2", "epg_source_3", "user_agent"]:
+            if k in d: config[k] = str(d[k]).strip()
+        for k in ["tuner_count", "epg_refresh_hours"]:
+            if k in d: config[k] = int(d[k])
+    save_config()
+    save_channels()
+    add_log("Postavke su spremljene.")
+    return jsonify({"status": "ok"})
+
+@app.route("/api/import_m3u", methods=["POST"])
+def api_import_m3u():
+    parse_m3u(save=True)
+    return jsonify({"status": "ok", "channel_count": len(channels)})
+
+@app.route("/api/scan", methods=["POST"])
+def api_scan():
+    threading.Thread(target=refresh_epg, daemon=True).start()
+    return jsonify({"status": "ok", "channel_count": len(channels)})
+
+@app.route("/api/logs")
+def api_logs():
+    with lock: return jsonify(list(logs))
+
+
+import subprocess, time
+
+RECORDINGS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "recordings")
+os.makedirs(RECORDINGS_DIR, exist_ok=True)
+active_recordings = {}
+
+@app.route("/api/recordings")
+def list_recordings():
+    files = []
+    for name in sorted(os.listdir(RECORDINGS_DIR), reverse=True):
+        path = os.path.join(RECORDINGS_DIR, name)
+        if os.path.isfile(path) and name.endswith((".ts", ".mp4")):
+            size_mb = round(os.path.getsize(path) / (1024 * 1024), 2)
+            is_rec = any(v["filename"] == name for v in active_recordings.values())
+            files.append({"name": name, "size_mb": size_mb, "recording": is_rec})
+    return jsonify(files)
+
+@app.route("/api/recordings/start", methods=["POST"])
+def start_recording():
+    data = request.json or {}
+    num = str(data.get("channel_num", "")).strip()
+    ch = next((c for c in channels if c.get("GuideNumber") == num), None)
+    if not ch:
+        return jsonify({"error": "Kanal nije pronađen."}), 404
+    if num in active_recordings:
+        return jsonify({"error": "Kanal se već snima."}), 400
+    url = ch.get("SourceURL")
+    if not url:
+        return jsonify({"error": "Kanal nema Stream URL."}), 400
+    safe_name = "".join(c if c.isalnum() or c in "-_" else "_" for c in ch.get("GuideName", "kanal"))
+    ts = time.strftime("%Y%m%d_%H%M%S")
+    filename = f"{safe_name}_{ts}.ts"
+    filepath = os.path.join(RECORDINGS_DIR, filename)
+    proc = subprocess.Popen(
+        ["ffmpeg", "-y", "-i", url, "-c", "copy", "-f", "mpegts", filepath],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+    )
+    active_recordings[num] = {"proc": proc, "filename": filename, "name": ch.get("GuideName", num)}
+    return jsonify({"status": "started", "filename": filename})
+
+@app.route("/api/recordings/stop", methods=["POST"])
+def stop_recording():
+    data = request.json or {}
+    num = str(data.get("channel_num", "")).strip()
+    rec = active_recordings.pop(num, None)
+    if not rec:
+        return jsonify({"error": "Nema aktivnog snimanja za ovaj kanal."}), 404
+    rec["proc"].terminate()
+    try:
+        rec["proc"].wait(timeout=5)
+    except Exception:
+        rec["proc"].kill()
+    return jsonify({"status": "stopped", "filename": rec["filename"]})
+
+@app.route("/api/recordings/<filename>", methods=["GET"])
+def download_recording(filename):
+    safe = os.path.basename(filename)
+    path = os.path.join(RECORDINGS_DIR, safe)
+    if not os.path.exists(path):
+        return Response("Snimka nije pronađena.", status=404)
+    return send_from_directory(RECORDINGS_DIR, safe, as_attachment=True)
+
+@app.route("/api/recordings/<filename>", methods=["DELETE"])
+def delete_recording(filename):
+    safe = os.path.basename(filename)
+    for num, rec in list(active_recordings.items()):
+        if rec["filename"] == safe:
+            rec["proc"].terminate()
+            active_recordings.pop(num, None)
+    path = os.path.join(RECORDINGS_DIR, safe)
+    if os.path.exists(path):
+        os.remove(path)
+        return jsonify({"status": "deleted"})
+    return jsonify({"error": "Datoteka nije pronađena."}), 404
+
+
+@app.route("/api/epg_channels")
+def list_epg_channels():
+    if not os.path.exists(EPG_CACHE_FILE):
+        return jsonify([])
+    ids = set()
+    with open(EPG_CACHE_FILE, "r", encoding="utf-8", errors="ignore") as f:
+        for line in f:
+            if "<channel " in line:
+                m = re.search(r'id="([^"]+)"', line)
+                if m:
+                    ids.add(m.group(1).strip())
+    return jsonify(sorted(ids))
+
+
+import socket, struct, threading, zlib
+
+def _hdhr_crc(data: bytes) -> int:
+    return zlib.crc32(data) & 0xFFFFFFFF
+
+def _hdhr_tlv(tag: int, value: bytes) -> bytes:
+    length = len(value)
+    if length < 128:
+        return bytes([tag, length]) + value
+    return bytes([tag, (length & 0x7F) | 0x80, length >> 7]) + value
+
+def _start_hdhr_udp_discovery():
+    def run():
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        except Exception:
+            pass
+        try:
+            sock.bind(("0.0.0.0", 65001))
+        except Exception as e:
+            print(f"[HDHR UDP] Ne mogu se vezati na port 65001: {e}")
+            return
+        print("[HDHR UDP] Discovery server aktivan na UDP 65001")
+        while True:
+            try:
+                data, addr = sock.recvfrom(2048)
+                if len(data) < 8:
+                    continue
+                pkt_type, pkt_len = struct.unpack(">HH", data[:4])
+                # 0x0002 = HDHOMERUN_TYPE_DISCOVER_REQ
+                if pkt_type != 0x0002:
+                    continue
+
+                dev_id = 0x1234ABCD
+                tuner_count = 4
+                base_url = b"http://192.168.1.31:5004"
+                lineup_url = b"http://192.168.1.31:5004/lineup.json"
+                dev_auth = b"customauth"
+
+                payload = b"".join([
+                    _hdhr_tlv(0x01, struct.pack(">I", 0x00000001)),  # device type: tuner
+                    _hdhr_tlv(0x02, struct.pack(">I", dev_id)),      # device id
+                    _hdhr_tlv(0x10, bytes([tuner_count])),           # tuner count
+                    _hdhr_tlv(0x2A, base_url),                       # base url
+                    _hdhr_tlv(0x27, lineup_url),                     # lineup url
+                    _hdhr_tlv(0x2B, dev_auth),                       # device auth
+                ])
+                # 0x0003 = HDHOMERUN_TYPE_DISCOVER_RPY
+                header = struct.pack(">HH", 0x0003, len(payload))
+                frame = header + payload
+                crc = struct.pack("<I", _hdhr_crc(frame))
+                sock.sendto(frame + crc, addr)
+            except Exception:
+                pass
+
+    t = threading.Thread(target=run, daemon=True)
+    t.start()
+
+HDHR_UDP_STARTED = True
+_start_hdhr_udp_discovery()
+
+
+@app.after_request
+def add_cors_headers(response):
+    response.headers["Access-Control-Allow-Origin"] = "*"
+    response.headers["Access-Control-Allow-Methods"] = "GET, POST, DELETE, OPTIONS"
+    response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
+    return response
+
+
+@app.route("/lineup.xml")
+def lineup_xml():
+    base = "http://192.168.1.31:5004"
+    lines = ['<?xml version="1.0" encoding="utf-8"?>', '<Lineup>']
+    for ch in channels:
+        if ch.get("Enabled", True):
+            num = ch.get("GuideNumber", "")
+            name = ch.get("GuideName", "").replace("&", "&amp;")
+            lines.append(f'  <Program><GuideNumber>{num}</GuideNumber><GuideName>{name}</GuideName><URL>{base}/stream/{num}</URL></Program>')
+    lines.append('</Lineup>')
+    return Response(chr(10).join(lines), mimetype="application/xml")
+
+@app.route("/device.xml")
+def device_xml():
+    base = "http://192.168.1.31:5004"
+    xml = f"""<?xml version="1.0" encoding="utf-8"?>
+<root xmlns="urn:schemas-upnp-org:device-1-0">
+  <specVersion><major>1</major><minor>0</minor></specVersion>
+  <URLBase>{base}</URLBase>
+  <device>
+    <deviceType>urn:schemas-upnp-org:device:MediaServer:1</deviceType>
+    <friendlyName>Plex DVR Tuner</friendlyName>
+    <manufacturer>Silicondust</manufacturer>
+    <modelName>HDHR5-4DT</modelName>
+    <modelNumber>HDHR5-4DT</modelNumber>
+    <serialNumber>1234ABCD</serialNumber>
+    <UDN>uuid:1234ABCD</UDN>
+  </device>
+</root>"""
+    return Response(xml, mimetype="application/xml")
+
+if __name__ == "__main__":
+    load_config()
+    load_channels()
+    threading.Thread(target=refresh_epg, daemon=True).start()
+    threading.Thread(target=epg_loop, daemon=True).start()
+    add_log(f"Pokrenut Plex DVR Tuner na {config['host']}:{config['port']}")
+    app.run(host=config.get("host", "0.0.0.0"), port=config.get("port", 5004), threaded=True)

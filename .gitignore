@@ -1,0 +1,8 @@
+venv/
+__pycache__/
+*.pyc
+epg_cache.xml
+epg_filtered.xml
+channels.json
+*.log
+.env
