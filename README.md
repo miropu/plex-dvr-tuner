@@ -1,3 +1,4 @@
+<img width="1439" height="654" alt="Slika zaslona 2026-12-26 u 14 58 35" src="https://github.com/user-attachments/assets/11bafa3b-c2d2-4098-bd5f-2b2016dcb483" />
 # Plex DVR Tuner
 
 Lagani Python/Flask emulator HDHomeRun mrežnog tunera namijenjen za **Plex Live TV & DVR** (kao i Jellyfin, Emby i VLC). Pretvara IPTV kanale u standardni mrežni tuner, filtrira velike XMLTV EPG datoteke, čisti pokvarene i duple logotipe kanala te nudi web sučelje za upravljanje kanalima.
