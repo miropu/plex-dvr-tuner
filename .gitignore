@@ -6,3 +6,6 @@ epg_filtered.xml
 channels.json
 *.log
 .env
+
+channels.m3u
+config.json
