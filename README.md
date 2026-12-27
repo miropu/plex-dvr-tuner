@@ -1,7 +1,5 @@
-
-<img width="1439" height="654" alt="Slika zaslona 2026-12-27 u 19 50 55" src="https://github.com/user-attachments/assets/8813ea26-06f4-4894-982d-2ee3d009f015" />
-
-<img width="1439" height="654" alt="Slika zaslona 2026-12-27 u 19 50 43" src="https://github.com/user-attachments/assets/a73eba28-ef70-4e47-964b-3c5a6e80af5c" />
+<img width="1418" height="654" alt="Slika zaslona 2026-12-27 u 23 11 09" src="https://github.com/user-attachments/assets/8c2453c3-ad5c-45ac-b26e-241b47b36409" />
+<img width="1418" height="654" alt="Slika zaslona 2026-12-27 u 23 10 57" src="https://github.com/user-attachments/assets/dd229750-458d-4975-b347-915fa18b3924" />
 
 # Plex DVR Tuner
 
