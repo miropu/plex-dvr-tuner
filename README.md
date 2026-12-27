@@ -44,19 +44,25 @@ Otvori `http://<IP_SERVERA>:5004` u pregledniku, pa zaustavi s `Ctrl + C`.
 
 Kreiraj datoteku `/etc/systemd/system/plex-dvr-tuner.service` s ovim sadržajem:
 
-    [Unit]
-    Description=Plex DVR Tuner (HDHomeRun Emulator)
-    After=network.target
+    cat << 'EOF' > /etc/systemd/system/plex-dvr-tuner.service
+[Unit]
+Description=Plex DVR Tuner (HDHomeRun Emulator)
+After=network.target
 
-    [Service]
-    Type=simple
-    WorkingDirectory=/root/plex-dvr-tuner
-    ExecStart=/root/plex-dvr-tuner/venv/bin/python /root/plex-dvr-tuner/app.py
-    Restart=always
-    RestartSec=5
+[Service]
+Type=simple
+WorkingDirectory=/root/plex-dvr-tuner
+ExecStart=/root/plex-dvr-tuner/venv/bin/python /root/plex-dvr-tuner/app.py
+Restart=always
+RestartSec=5
 
-    [Install]
-    WantedBy=multi-user.target
+[Install]
+WantedBy=multi-user.target
+EOF
+
+systemctl daemon-reload
+systemctl enable --now plex-dvr-tuner
+systemctl status plex-dvr-tuner --no-pager
 
 Zatim pokreni servis:
 
