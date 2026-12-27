@@ -35,6 +35,7 @@ Otvori `http://<IP_SERVERA>:5004` u pregledniku, pa zaustavi s `Ctrl + C`.
 
 ### 3. Automatsko pokretanje (systemd servis)
 
+
 ```bash
 cat << 'EOF' > /etc/systemd/system/plex-dvr-tuner.service
 [Unit]
@@ -55,6 +56,15 @@ EOF
 systemctl daemon-reload
 systemctl enable --now plex-dvr-tuner
 systemctl status plex-dvr-tuner --no-pager
+
+SERVER_IP=\$(hostname -I | awk '{print \$1}')
+echo ""
+echo "======================================"
+echo "  Plex DVR Tuner je uspjesno pokrenut!"
+echo "  Web sucelje : http://\${SERVER_IP}:5004"
+echo "  Plex/DVR URL: http://\${SERVER_IP}:5004/discover.json"
+echo "======================================"
+```
 ```
 ### 4. Firewall (ako koristiš UFW)
 
