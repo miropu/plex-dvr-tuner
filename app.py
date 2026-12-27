@@ -1264,6 +1264,7 @@ _PUBLIC_PREFIXES = (
     "/xmltv",
     "/m3u",
     "/logo/",
+    "/logos/",
     "/lineup.post",
     "/tuner/",
     "/api/telemetry/ping",

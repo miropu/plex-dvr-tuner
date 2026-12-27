@@ -1,20 +1,21 @@
-venv/
 __pycache__/
-*.pyc
+*.py[cod]
+*.bak*
+*.log
+*.tmp
+venv/
+.venv/
 epg_cache.xml
 epg_filtered.xml
 channels.json
-*.log
+config.json
+*.db
+*.sqlite*
 .env
 
+# Privatne / lokalne IPTV liste i stanje instance
 channels.m3u
-config.json
-instances.json
+*.m3u
+*.m3u8
 .instance_id
-
-# Backupovi i privremene datoteke
-*.bak
-*.bak*
-*.tmp
-__pycache__/
-*.pyc
+instances.json
