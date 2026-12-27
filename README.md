@@ -27,20 +27,16 @@ cp channels.example.json channels.json
 cat << 'EOF' > config.json
 {
   "friendly_name": "Plex DVR Tuner",
-  "tuner_count": 100
+  "tuner_count": 100,
   "base_url": "http://192.168.1.129:5004"
 }
 EOF
 ```
     
 
-### 2. Prvo ručno pokretanje i provjera
 
-    source venv/bin/activate && python app.py
 
-Otvori `http://<IP_SERVERA>:5004` u pregledniku, pa zaustavi s `Ctrl + C`.
-
-### 3. Automatsko pokretanje (systemd servis)
+### 2. Automatsko pokretanje (systemd servis)
 
 
 ```bash
@@ -72,17 +68,17 @@ echo "  Web sucelje : http://${SERVER_IP}:5004"
 echo "  Plex/DVR URL: http://${SERVER_IP}:5004/discover.json"
 echo "======================================"
 ```
-### 4. Firewall (ako koristiš UFW)
+### 3. Firewall (ako koristiš UFW)
 
     sudo ufw allow 5004/tcp && sudo ufw allow 65001/udp && sudo ufw reload
 
-### 5. Brza provjera
+### 4. Brza provjera
 
 - Status servisa: `systemctl is-active plex-dvr-tuner`
 - UDP port 65001: `ss -lunp | grep 65001`
 - JSON i XML rute: `curl -s [http://127.0.0.1:5004/discover.json](http://127.0.0.1:5004/discover.json)` i `curl -s [http://127.0.0.1:5004/lineup.xml](http://127.0.0.1:5004/lineup.xml)`
 
-### 6. Povezivanje s Plexom
+### 5. Povezivanje s Plexom
 
 1. Otvori **Settings → Live TV & DVR → Set Up Plex DVR** (`http://<IP_SERVERA>:5004`).
 2. Za EPG unesi: `http://<IP_SERVERA>:5004/epg.xml`.
