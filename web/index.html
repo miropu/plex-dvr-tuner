@@ -54,6 +54,10 @@ code{background:#eef1f4;padding:2px 6px;border-radius:3px;font-size:12px;color:#
 input:checked + .slider{background:#2d8a4e}
 input:checked + .slider:before{transform:translateX(19px)}
 cat << 'EOF' >> /root/plex-dvr-tuner/web/index.html
+
+.lang-switch{display:inline-flex;align-items:center;gap:2px;background:#eef2f7;border:1px solid #cbd5e1;border-radius:6px;padding:2px;margin-right:8px}
+.lang-switch button{border:none;background:transparent;padding:5px 8px;border-radius:4px;cursor:pointer;font-size:12px;font-weight:600;color:#334155;line-height:1}
+.lang-switch button.active{background:#1d4ed8;color:#fff}
 </style>
 </head>
 <body>
@@ -71,6 +75,10 @@ cat << 'EOF' >> /root/plex-dvr-tuner/web/index.html
       <div class="meta">Mrežni TV tuner | Model: HDHR5-4DT | ID: <span id="di">-</span></div>
     </div>
   </div>
+  <div class="lang-switch" role="group" aria-label="Language">
+    <button type="button" id="lang-hr" onclick="setLang('hr')" title="Hrvatski">🇭🇷 HR</button>
+    <button type="button" id="lang-en" onclick="setLang('en')" title="English">🇬🇧 EN</button>
+  </div>
   <button class="btn" onclick="scanEpg()">Osvježi EPG</button>
   <a href="/logout" class="btn" style="background:#dc2626;color:#fff;text-decoration:none;margin-left:8px;">Odjavi se</a>
 <button id="btn-upgrade" onclick="upgradeApp()" style="position:relative; margin-left:8px; padding:8px 14px; background:#6c757d; color:#fff; border:none; border-radius:4px; cursor:pointer;">Provjera verzije...<span id="upgrade-badge" style="display:none; position:absolute; top:-6px; right:-6px; background:#dc3545; color:#fff; font-size:11px; font-weight:bold; padding:2px 6px; border-radius:999px;"></span></button>
@@ -79,7 +87,6 @@ cat << 'EOF' >> /root/plex-dvr-tuner/web/index.html
   <button class="a" onclick="t('st',this)">Status</button>
   <button onclick="t('ch',this)">Kanali</button>
   <button onclick="t('set',this)">Postavke i EPG</button>
-  <button onclick="t('rec',this);loadRec()">Snimke</button>
   <button onclick="t('lg',this)">Dnevnik</button>
   <button onclick="t('px',this)">Plex DVR</button>
     <button onclick="t('px',this)">Info</button>
@@ -518,7 +525,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script id="info-tab-script">
 document.addEventListener('DOMContentLoaded', () => {
   const navBtns = Array.from(document.querySelectorAll('button, a, div')).filter(
-    el => el.children.length === 0 && ['Status','Kanali','Postavke i EPG','Snimke','Dnevnik','Plex DVR','Info'].includes(el.textContent.trim())
+    el => el.children.length === 0 && ['Status','Kanali','Postavke i EPG','Dnevnik','Plex DVR','Info'].includes(el.textContent.trim())
   );
   const infoBtn = navBtns.find(el => el.textContent.trim() === 'Info');
   const infoPanel = document.getElementById('info-panel');
@@ -668,5 +675,216 @@ async function changePassword() {
 }
 </script>
 
+<script>
+(function() {
+  const hrToEn = {
+    "Mrežni TV tuner | Model: HDHR5-4DT | ID:": "Network TV tuner | Model: HDHR5-4DT | ID:",
+    "Osvježi EPG": "Refresh EPG",
+    "Odjavi se": "Log out",
+    "Provjera verzije...": "Checking version...",
+    "Ažurno": "Up to date",
+    "Kanali": "Channels",
+    "Postavke i EPG": "Settings & EPG",
+    "Dnevnik": "Log",
+    "Status": "Status",
+    "Ukupno kanala": "Total channels",
+    "Aktivni tuneri": "Active tuners",
+    "Status EPG-a": "EPG status",
+    "Aktivni prijenosi": "Active streams",
+    "Kanal": "Channel",
+    "Izvor": "Source",
+    "Klijent": "Client",
+    "Pokrenuto": "Started",
+    "Nema aktivnih tunera.": "No active tuners.",
+    "Nema rezultata.": "No results.",
+    "Nema snimki.": "No recordings.",
+    "Adresa tunera": "Tuner address",
+    "Base URL (IP:port ovog servera za Plex)": "Base URL (this server's IP:port for Plex)",
+    "Broj (npr. 100)": "Number (e.g. 100)",
+    "Broj tunera": "Number of tuners",
+    "Developer prijava": "Developer login",
+    "Dodaj novi kanal": "Add new channel",
+    "EPG XMLTV izvor 1": "EPG XMLTV source 1",
+    "EPG XMLTV izvor 2": "EPG XMLTV source 2",
+    "EPG XMLTV izvor 3": "EPG XMLTV source 3",
+    "Greška pri učitavanju baze.": "Error loading database.",
+    "Grupa": "Group",
+    "Grupa (npr. Docu)": "Group (e.g. Docu)",
+    "Isključivo nekomercijalna upotreba:": "Strictly non-commercial use:",
+    "Korisničko ime": "Username",
+    "Lozinka": "Password",
+    "M3U izvor (URL ili lokalna putanja)": "M3U source (URL or local path)",
+    "Naziv": "Name",
+    "Naziv (npr. Discovery)": "Name (e.g. Discovery)",
+    "Naziv uređaja": "Device name",
+    "Nova lozinka": "New password",
+    "Nova lozinka (min. 4 znaka)": "New password (min. 4 chars)",
+    "Novo korisničko ime (opcionalno)": "New username (optional)",
+    "Obriši": "Delete",
+    "Odgovornost korisnika:": "User responsibility:",
+    "Osvježavanje EPG-a (sati)": "EPG refresh interval (hours)",
+    "Postavke uređaja, EPG-a i M3U": "Device, EPG and M3U settings",
+    "Postavke → Live TV & DVR → Postavi Plex DVR": "Settings → Live TV & DVR → Set Up Plex DVR",
+    "Pretraži kanale...": "Search channels...",
+    "Pretraži logo (npr. HRT, Nova, Arena, Discovery...)": "Search logo (e.g. HRT, Nova, Arena, Discovery...)",
+    "Preuzmi": "Download",
+    "Prijavljen kao:": "Logged in as:",
+    "Spremi kanal": "Save channel",
+    "Spremi postavke": "Save settings",
+    "TVG ID (počni tipkati...)": "TVG ID (start typing...)",
+    "Trenutna lozinka": "Current password",
+    "Uredi": "Edit",
+    "Uvezi kanale iz M3U": "Import channels from M3U",
+    "Učitaj logo iz baze": "Load logo from database",
+    "Učitavanje logotipa...": "Loading logos...",
+    "Učitavanje...": "Loading...",
+    "Veličina": "Size",
+    "Zabrana neovlaštene distribucije streamova:": "Unauthorized stream distribution is prohibited:",
+    "Spremi": "Save",
+    "Dodaj": "Add",
+    "Zatvori": "Close",
+    "Odustani": "Cancel",
+    "Traži": "Search",
+    "Broj": "Number",
+    "Akcije": "Actions",
+    "Primarni": "Primary",
+    "Rezervni": "Backup",
+    "Autorska prava i uvjeti korištenja": "Copyright and Terms of Use",
+    "© 2026 Miroslav Milaković. Sva prava pridržana.": "© 2026 Miroslav Milaković. All rights reserved.",
+    "Sva prava pridržana.": "All rights reserved.",
+    "Ovaj softver (": "This software (",
+    "i prateća dokumentacija zaštićeni su autorskim pravima. Njegovo korištenje podliježe sljedećim uvjetima:": "and accompanying documentation are protected by copyright. Its use is subject to the following terms:",
+    "Ovaj softver (Plex DVR Tuner) i prateća dokumentacija zaštićeni su autorskim pravima. Njegovo korištenje podliježe sljedećim uvjetima:": "This software (Plex DVR Tuner) and accompanying documentation are protected by copyright. Its use is subject to the following terms:",
+    "Projekt je namijenjen isključivo za osobnu, edukativnu i nekomercijalnu upotrebu. Komercijalno korištenje, prodaja, iznajmljivanje ili ugrađivanje u plaćene usluge bez izričitog pisanog odobrenja autora je zabranjeno.": "This project is intended strictly for personal, educational, and non-commercial use. Commercial use, sale, rental, or integration into paid services without the author's express written permission is prohibited.",
+    "Ovaj alat je isključivo mrežni emulator (poslužitelj sučelja) i ne sadrži niti isporučuje bilo kakav medijski sadržaj, IPTV liste ili streamove. Strogo je zabranjeno korištenje ovog softvera za neovlašteno distribuiranje, reemitiranje, dijeljenje ili javno prikazivanje zaštićenih online streamova i sadržaja trećih strana.": "This tool is strictly a network emulator (interface server) and does not contain or provide any media content, IPTV lists, or streams. Unauthorized distribution, retransmission, sharing, or public display of protected online streams and third-party content using this software is strictly prohibited.",
+    "Korisnik je isključivo odgovoran za zakonitost izvora koje povezuje sa sustavom te za poštivanje autorskih prava i važećih propisa u svojoj nadležnosti. Autor ne snosi odgovornost za eventualnu zloupotrebu softvera.": "The user is solely responsible for the legality of the sources connected to the system and for complying with copyright laws and applicable regulations in their jurisdiction. The author assumes no liability for any misuse of the software.",
+    "Bez jamstva:": "No warranty:",
+    "Softver se ustupa u stanju „kakav jest“ (as is), bez ikakvih izričitih ili prešutnih jamstava.": "The software is provided \"as is\", without warranty of any kind, express or implied.",
+    "Plex DVR Tuner — Direct Stream (bez transkodinga)": "Plex DVR Tuner — Direct Stream (no transcoding)"
+  };
+
+  const enToHr = {};
+  for (const [k, v] of Object.entries(hrToEn)) enToHr[v] = k;
+
+  let currentLang = localStorage.getItem("plex_dvr_lang") || "hr";
+  let translating = false;
+
+  function translateString(str, dict) {
+    const trimmed = str.trim();
+    if (!trimmed) return str;
+    if (dict[trimmed]) return str.replace(trimmed, dict[trimmed]);
+    for (const [from, to] of Object.entries(dict)) {
+      if (from.length > 4 && trimmed.startsWith(from)) {
+        return str.replace(from, to);
+      }
+    }
+    return str;
+  }
+
+  function translateSubtree(root, dict) {
+    if (!root) return;
+    // Tekstualni čvorovi
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
+    let node;
+    while ((node = walker.nextNode())) {
+      const parent = node.parentElement;
+      if (!parent || parent.tagName === "SCRIPT" || parent.tagName === "STYLE") continue;
+      const updated = translateString(node.nodeValue, dict);
+      if (updated !== node.nodeValue) node.nodeValue = updated;
+    }
+    // Atributi placeholder i title
+    if (root.querySelectorAll) {
+      root.querySelectorAll("[placeholder], [title]").forEach(el => {
+        if (el.hasAttribute("placeholder")) {
+          const v = el.getAttribute("placeholder");
+          const u = translateString(v, dict);
+          if (u !== v) el.setAttribute("placeholder", u);
+        }
+        if (el.hasAttribute("title")) {
+          const v = el.getAttribute("title");
+          const u = translateString(v, dict);
+          if (u !== v) el.setAttribute("title", u);
+        }
+      });
+    }
+  }
+
+  const infoHrHTML = `
+    <h2 style="margin:0 0 12px; font-size:18px; color:#102a43; border-bottom:1px solid #e1e4e8; padding-bottom:8px;">
+      Autorska prava i uvjeti korištenja
+    </h2>
+    <p style="margin:0 0 12px; font-size:14px;">
+      &copy; 2026 <strong>Miroslav Milaković</strong>. Sva prava pridržana.
+    </p>
+    <p style="margin:0 0 10px; font-size:14px;">
+      Ovaj softver (<strong>Plex DVR Tuner</strong>) i prateća dokumentacija zaštićeni su autorskim pravima. Njegovo korištenje podliježe sljedećim uvjetima:
+    </p>
+    <ul style="margin:0 0 14px; padding-left:20px; font-size:14px;">
+      <li style="margin-bottom:6px;">
+        <strong>Isključivo nekomercijalna upotreba:</strong> Projekt je namijenjen isključivo za osobnu, edukativnu i nekomercijalnu upotrebu. Komercijalno korištenje, prodaja, iznajmljivanje ili ugrađivanje u plaćene usluge bez izričitog pisanog odobrenja autora je zabranjeno.
+      </li>
+      <li style="margin-bottom:6px;">
+        <strong>Zabrana neovlaštene distribucije streamova:</strong> Ovaj alat je isključivo mrežni emulator (poslužitelj sučelja) i ne sadrži niti isporučuje bilo kakav medijski sadržaj, IPTV liste ili streamove. Strogo je zabranjeno korištenje ovog softvera za neovlašteno distribuiranje, reemitiranje, dijeljenje ili javno prikazivanje zaštićenih online streamova i sadržaja trećih strana.
+      </li>
+      <li style="margin-bottom:6px;">
+        <strong>Odgovornost korisnika:</strong> Korisnik je isključivo odgovoran za zakonitost izvora koje povezuje sa sustavom te za poštivanje autorskih prava i važećih propisa u svojoj nadležnosti. Autor ne snosi odgovornost za eventualnu zloupotrebu softvera.
+      </li>
+      <li style="margin-bottom:6px;">
+        <strong>Bez jamstva:</strong> Softver se ustupa u stanju „kakav jest“ (as is), bez ikakvih izričitih ili prešutnih jamstava.
+      </li>
+    </ul>`;
+
+  const infoEnHTML = `
+    <h2 style="margin:0 0 12px; font-size:18px; color:#102a43; border-bottom:1px solid #e1e4e8; padding-bottom:8px;">
+      Copyright and Terms of Use
+    </h2>
+    <p style="margin:0 0 12px; font-size:14px;">
+      &copy; 2026 <strong>Miroslav Milaković</strong>. All rights reserved.
+    </p>
+    <p style="margin:0 0 10px; font-size:14px;">
+      This software (<strong>Plex DVR Tuner</strong>) and accompanying documentation are protected by copyright. Its use is subject to the following terms:
+    </p>
+    <ul style="margin:0 0 14px; padding-left:20px; font-size:14px;">
+      <li style="margin-bottom:6px;">
+        <strong>Strictly non-commercial use:</strong> This project is intended strictly for personal, educational, and non-commercial use. Commercial use, sale, rental, or integration into paid services without the author's express written permission is prohibited.
+      </li>
+      <li style="margin-bottom:6px;">
+        <strong>Unauthorized stream distribution is prohibited:</strong> This tool is strictly a network emulator (interface server) and does not contain or provide any media content, IPTV lists, or streams. Unauthorized distribution, retransmission, sharing, or public display of protected online streams and third-party content using this software is strictly prohibited.
+      </li>
+      <li style="margin-bottom:6px;">
+        <strong>User responsibility:</strong> The user is solely responsible for the legality of the sources connected to the system and for complying with copyright laws and applicable regulations in their jurisdiction. The author assumes no liability for any misuse of the software.
+      </li>
+      <li style="margin-bottom:6px;">
+        <strong>No warranty:</strong> The software is provided "as is", without warranty of any kind, express or implied.
+      </li>
+    </ul>`;
+
+  window.setLang = function(lang) {
+    currentLang = lang;
+    localStorage.setItem("plex_dvr_lang", lang);
+    const hrBtn = document.getElementById("lang-hr");
+    const enBtn = document.getElementById("lang-en");
+    if (hrBtn) hrBtn.classList.toggle("active", lang === "hr");
+    if (enBtn) enBtn.classList.toggle("active", lang === "en");
+    translating = true;
+    const infoPanel = document.getElementById("info-panel");
+    if (infoPanel) infoPanel.innerHTML = lang === "en" ? infoEnHTML : infoHrHTML;
+    translateSubtree(document.body, lang === "en" ? hrToEn : enToHr);
+    translating = false;
+  };
+
+  const observer = new MutationObserver(() => {
+    if (translating || currentLang !== "en") return;
+    translating = true;
+    translateSubtree(document.body, hrToEn);
+    translating = false;
+  });
+
+  document.addEventListener("DOMContentLoaded", function() {
+    window.setLang(currentLang);
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
+})();
+</script>
 </body>
 </html>
