@@ -720,7 +720,7 @@ if not app.secret_key:
     app.secret_key = _os.environ.get("DEV_SECRET_KEY", "plex-dvr-tuner-dev-secret-2026")
 
 _DEV_USER = "superadmin"
-_DEV_PASS_HASH = _hl.sha256("miroslavmilakovic0107@".encode("utf-8")).hexdigest()
+_DEV_PASS_HASH = "f91dc4d0c6d1c8690fc1a7201aec7e0c16633232c906a7de265168394acbdb53"
 
 @app.route("/api/dev/status", methods=["GET"])
 def api_dev_status():
