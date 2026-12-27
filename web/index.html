@@ -72,6 +72,7 @@ cat << 'EOF' >> /root/plex-dvr-tuner/web/index.html
     </div>
   </div>
   <button class="btn" onclick="scanEpg()">Osvježi EPG</button>
+  <a href="/logout" class="btn" style="background:#dc2626;color:#fff;text-decoration:none;margin-left:8px;">Odjavi se</a>
 <button id="btn-upgrade" onclick="upgradeApp()" style="position:relative; margin-left:8px; padding:8px 14px; background:#6c757d; color:#fff; border:none; border-radius:4px; cursor:pointer;">Provjera verzije...<span id="upgrade-badge" style="display:none; position:absolute; top:-6px; right:-6px; background:#dc3545; color:#fff; font-size:11px; font-weight:bold; padding:2px 6px; border-radius:999px;"></span></button>
 </header>
 <nav>
@@ -128,6 +129,19 @@ cat << 'EOF' >> /root/plex-dvr-tuner/web/index.html
   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
     <button class="btn btn-g" onclick="saveSettings()">Spremi postavke</button>
     <button class="btn" onclick="importM3u()">Uvezi kanale iz M3U</button>
+<hr style="margin:24px 0;border:none;border-top:1px solid #e5e7eb;">
+<h3 style="margin:0 0 12px;font-size:14px;text-transform:uppercase;color:#1f2937;">Promjena lozinke</h3>
+<div style="max-width:420px;">
+  <label style="display:block;font-size:13px;margin:8px 0 4px;">Trenutna lozinka</label>
+  <input id="pw-old" type="password" placeholder="Trenutna lozinka" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid #d1d5db;border-radius:4px;">
+  <label style="display:block;font-size:13px;margin:8px 0 4px;">Novo korisničko ime (opcionalno)</label>
+  <input id="pw-user" type="text" placeholder="admin" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid #d1d5db;border-radius:4px;">
+  <label style="display:block;font-size:13px;margin:8px 0 4px;">Nova lozinka (min. 4 znaka)</label>
+  <input id="pw-new" type="password" placeholder="Nova lozinka" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid #d1d5db;border-radius:4px;">
+  <button type="button" class="btn" onclick="changePassword()" style="margin-top:12px;background:#16a34a;color:#fff;">Promijeni lozinku</button>
+  <span id="pw-msg" style="margin-left:10px;font-size:13px;"></span>
+</div>
+
     <span id="s-msg" class="msg"></span>
   </div>
 </div>
@@ -619,6 +633,38 @@ function renderLogos() {
 function selectLogo(url) {
   document.getElementById('f-logo').value = window.location.origin + url;
   document.getElementById('logo-modal').style.display = 'none';
+}
+</script>
+
+
+<script>
+async function changePassword() {
+  const msg = document.getElementById("pw-msg");
+  const old_password = document.getElementById("pw-old").value;
+  const new_username = document.getElementById("pw-user").value.trim();
+  const new_password = document.getElementById("pw-new").value;
+  msg.textContent = "Spremam...";
+  msg.style.color = "#374151";
+  try {
+    const r = await fetch("/api/change_password", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({old_password, new_username, new_password})
+    });
+    const d = await r.json();
+    if (d.ok) {
+      msg.textContent = "Lozinka uspješno promijenjena!";
+      msg.style.color = "#16a34a";
+      document.getElementById("pw-old").value = "";
+      document.getElementById("pw-new").value = "";
+    } else {
+      msg.textContent = d.error || "Greška pri promjeni lozinke.";
+      msg.style.color = "#dc2626";
+    }
+  } catch (e) {
+    msg.textContent = "Greška u vezi sa serverom.";
+    msg.style.color = "#dc2626";
+  }
 }
 </script>
 
