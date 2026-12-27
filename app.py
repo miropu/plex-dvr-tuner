@@ -1460,6 +1460,37 @@ def api_change_password():
 # --- KRAJ WEB LOGIN ZAŠTITE ---
 
 
+
+@app.route("/playlist.m3u8")
+@app.route("/api/playlist.m3u8")
+def playlist_m3u8():
+    base = (config.get("base_url") or request.host_url.rstrip("/")).rstrip("/")
+    epg_url = f"{base}/epg.xml"
+    lines = [f'#EXTM3U url-tvg="{epg_url}" x-tvg-url="{epg_url}"']
+    with lock:
+        chs = [c for c in channels if c.get("Enabled", True)]
+    for ch in chs:
+        num = str(ch.get("GuideNumber", "")).strip()
+        name = str(ch.get("GuideName", num)).strip()
+        grp = str(ch.get("Group", "")).strip()
+        tvg_id = str(ch.get("TvgId", "")).strip()
+        logo = str(ch.get("Logo", "")).strip()
+        stream_url = f"{base}/stream/{num}"
+        attrs = [f'tvg-id="{tvg_id}"', f'tvg-name="{name}"', f'tvg-chno="{num}"']
+        if logo:
+            attrs.append(f'tvg-logo="{logo}"')
+        if grp:
+            attrs.append(f'group-title="{grp}"')
+        lines.append(f'#EXTINF:-1 {" ".join(attrs)},{name}')
+        lines.append(stream_url)
+    payload = "\n".join(lines) + "\n"
+    headers = {
+        "Content-Type": "application/vnd.apple.mpegurl; charset=utf-8",
+        "Content-Disposition": 'attachment; filename="plex-dvr-tuner.m3u8"',
+    }
+    return Response(payload, headers=headers)
+
+
 if __name__ == "__main__":
     load_config()
     load_channels()
@@ -1468,3 +1499,39 @@ if __name__ == "__main__":
     threading.Thread(target=_telemetry_heartbeat_loop, daemon=True).start()
     add_log(f"Pokrenut Plex DVR Tuner na {config['host']}:{config['port']}")
     app.run(host=config.get("host", "0.0.0.0"), port=config.get("port", 5004), threaded=True)
+
+@app.route("/playlist-original.m3u8")
+def playlist_original_m3u8():
+    base = (config.get("base_url") or request.host_url.rstrip("/")).rstrip("/")
+    epg_url = f"{base}/epg.xml"
+    lines = [f'#EXTM3U url-tvg="{epg_url}" x-tvg-url="{epg_url}"']
+    with lock:
+        chs = [dict(c) for c in channels if c.get("Enabled", True)]
+    for ch in chs:
+        num = str(ch.get("GuideNumber", "")).strip()
+        name = str(ch.get("GuideName", num)).strip()
+        grp = str(ch.get("Group", "")).strip()
+        tvg_id = str(ch.get("TvgId", "")).strip()
+        logo = str(ch.get("Logo", "")).strip()
+        if logo.startswith("/"):
+            logo = f"{base}{logo}"
+        src_url = str(ch.get("SourceURL", "")).strip()
+        bkp_url = str(ch.get("BackupURL", "")).strip()
+        stream_url = bkp_url if (ch.get("ForceBackup") and bkp_url) else (src_url or bkp_url)
+        if not stream_url:
+            continue
+        attrs = [f'tvg-id="{tvg_id}"', f'tvg-name="{name}"', f'tvg-chno="{num}"']
+        if logo:
+            attrs.append(f'tvg-logo="{logo}"')
+        if grp:
+            attrs.append(f'group-title="{grp}"')
+        lines.append(f'#EXTINF:-1 {" ".join(attrs)},{name}')
+        lines.append(stream_url)
+    payload = "\n".join(lines) + "\n"
+    return Response(
+        payload,
+        headers={
+            "Content-Type": "application/vnd.apple.mpegurl; charset=utf-8",
+            "Content-Disposition": 'attachment; filename="plex-dvr-tuner-original.m3u8"',
+        },
+    )

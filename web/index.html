@@ -9,7 +9,7 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>HDHomeRun — Plex DVR Tuner</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a73b8'/%3E%3Cpath d='M16 44L32 22l16 22M22 36h20M32 14v8' stroke='%23fff' stroke-width='4.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='32' cy='13' r='4' fill='%2372c7ff'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f1c2e'/%3E%3Cpath d='M18 14H31L45 32L31 50H18L32 32L18 14Z' fill='%23F59E0B'/%3E%3Cpath d='M43 22C46.5 25 48.5 28.3 48.5 32C48.5 35.7 46.5 39 43 42' stroke='%23F59E0B' stroke-width='3' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
 <style>
 *{box-sizing:border-box}
 body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:#e6e8ea;color:#2c3238;margin:0;padding:18px 12px}
@@ -76,17 +76,95 @@ cat << 'EOF' >> /root/plex-dvr-tuner/web/index.html
     new MutationObserver(fixInline).observe(document.body, { childList: true, subtree: true });
   });
 </script>
+<style id="plex-dvr-modal-glass">
+  .modal-backdrop, .modal, [id*="logo-modal"], [id*="modal"] {
+    backdrop-filter: blur(10px) !important;
+    -webkit-backdrop-filter: blur(10px) !important;
+  }
+
+  .modal-content, .modal-box, .modal-dialog, [id*="logo-modal"] > div, [class*="modal"] > div {
+    background: rgba(9, 20, 38, 0.94) !important;
+    backdrop-filter: blur(22px) saturate(135%) !important;
+    -webkit-backdrop-filter: blur(22px) saturate(135%) !important;
+    color: #f8fafc !important;
+    border: 1px solid rgba(186, 214, 255, 0.28) !important;
+    border-radius: 20px !important;
+    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+  }
+
+  /* Gornja traka modala, traka tražilice i filteri (Sve / HR / RS / Close) */
+  [id*="logo-modal"] > div > div:first-child,
+  [id*="logo-modal"] > div > div:nth-child(2),
+  [class*="modal"] > div > div:first-child,
+  .modal-header, .modal-top, .logo-modal-top {
+    background: rgba(11, 24, 46, 0.96) !important;
+    color: #f8fafc !important;
+    border-color: rgba(186, 214, 255, 0.18) !important;
+  }
+
+  [id*="logo-modal"] button, [class*="modal"] button {
+    border-radius: 10px !important;
+    font-weight: 600 !important;
+    opacity: 1 !important;
+  }
+  [id*="logo-modal"] button:not(.active):not([aria-pressed="true"]),
+  [class*="modal"] button:not(.active):not([aria-pressed="true"]) {
+    background: rgba(255, 255, 255, 0.14) !important;
+    color: #f8fafc !important;
+    border: 1px solid rgba(186, 214, 255, 0.30) !important;
+  }
+  [id*="logo-modal"] button.active,
+  [id*="logo-modal"] button[aria-pressed="true"],
+  [class*="modal"] button.active {
+    background: rgba(37, 99, 235, 0.85) !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(147, 197, 253, 0.70) !important;
+  }
+
+  [id*="logo-modal"] input, [class*="modal"] input {
+    background: rgba(6, 15, 30, 0.90) !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(186, 214, 255, 0.34) !important;
+    border-radius: 12px !important;
+  }
+
+  [id*="logo-modal"] [class*="item"], [id*="logo-modal"] [class*="card"],
+  [id*="logo-modal"] .grid > div, [class*="logo-grid"] > div {
+    background: rgba(16, 34, 64, 0.82) !important;
+    border: 1px solid rgba(186, 214, 255, 0.20) !important;
+    border-radius: 14px !important;
+    color: #f8fafc !important;
+  }
+</style>
+<style id="plex-dvr-tuner-badges">
+  /* Bedzevi u stupcu Tuner u tablici kanala */
+  table td:nth-child(6) span,
+  table td span[style*="background:#eef1f4"],
+  table td span[style*="background: #eef1f4"],
+  table td span[style*="background:#eef2f7"],
+  table td span[style*="background: #eef2f7"],
+  .tuner-badge {
+    display: inline-block !important;
+    background: rgba(30, 58, 138, 0.72) !important;
+    color: #f8fafc !important;
+    border: 1px solid rgba(186, 214, 255, 0.34) !important;
+    border-radius: 8px !important;
+    padding: 2px 8px !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+  }
+</style>
 </head>
 <body>
 <div class="shell">
 <header>
   <div class="brand">
-    <div class="logo" title="HDHomeRun">
-      <svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M14 46L32 22l18 24M21 37h22M32 13v9"/>
-        <circle cx="32" cy="11" r="4" fill="#72c7ff" stroke="none"/>
-      </svg>
-    </div>
+    <div class="logo" title="Plex DVR Tuner" style="width:42px;height:42px;border-radius:12px;background:linear-gradient(145deg,#1d2d44,#0f1c2e);border:1px solid rgba(245,158,11,0.45);box-shadow:0 8px 20px rgba(0,0,0,0.35),inset 0 1px 0 rgba(255,255,255,0.14);display:flex;align-items:center;justify-content:center;padding:5px;"><svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M18 14H31L45 32L31 50H18L32 32L18 14Z" fill="#F59E0B"/>
+        <path d="M43 22C46.5 25 48.5 28.3 48.5 32C48.5 35.7 46.5 39 43 42" stroke="#F59E0B" stroke-width="3" stroke-linecap="round"/>
+        <path d="M48 16C53.2 20.4 56 26 56 32C56 38 53.2 43.6 48 48" stroke="#FBBF24" stroke-width="2.5" stroke-linecap="round" opacity="0.75"/>
+      </svg></div>
     <div>
       <h1 id="dn">Plex DVR Tuner</h1>
       <div class="meta">Mrežni TV tuner | Model: HDHR5-4DT | ID: <span id="di">-</span></div>
@@ -180,6 +258,16 @@ cat << 'EOF' >> /root/plex-dvr-tuner/web/index.html
     <tr><th>Adresa tunera</th><td><code id="pb">-</code></td></tr>
     <tr><th>Lineup JSON</th><td><code id="pl">-</code></td></tr>
     <tr><th>XMLTV EPG</th><td><code id="pe">-</code></td></tr>
+<tr>
+  <td>M3U8 Playlist</td>
+  <td>
+    <code id="m3u8-url"></code>
+    <a id="m3u8-dl" href="/playlist.m3u8" download="plex-dvr-tuner.m3u8"
+       style="margin-left:8px;padding:4px 10px;border-radius:8px;background:rgba(37,99,235,0.82);color:#fff;text-decoration:none;font-size:12px;font-weight:600;border:1px solid rgba(147,197,253,0.5)">
+      Download .m3u8
+    </a>
+  </td>
+</tr>
   </table>
 </div>
 
@@ -246,9 +334,10 @@ function resetForm(){editNum=null;document.getElementById('ch-form-title').textC
 
 async function toggleBkp(num){
   const r = await fetch('/api/channels/' + encodeURIComponent(num) + '/toggle_backup', {method:'POST'});
-  const d = await r.json();
-  if(!r.ok) return flash('ch-msg', d.error || 'Greška', true);
-  loadChannels();
+  const d = await r.json().catch(()=>({}));
+  if(!r.ok) return flash('ch-msg', d.error || ('Greška (' + r.status + ')'), true);
+  await lc();
+  if (typeof ll === 'function') ll();
 }
 
 async function saveChannel(){
@@ -1060,5 +1149,21 @@ async function changePassword() {
     opacity: 1 !important;
   }
 </style>
+<script id="plex-dvr-m3u8-ui">
+(function(){
+  function syncM3u8Link(){
+    const el = document.getElementById("m3u8-url");
+    const dl = document.getElementById("m3u8-dl");
+    const base = window.location.origin.replace(/\/$/, "");
+    const url = `${base}/playlist.m3u8`;
+    if (el) el.textContent = url;
+    if (dl) dl.href = url;
+  }
+  document.addEventListener("DOMContentLoaded", syncM3u8Link);
+  window.addEventListener("load", syncM3u8Link);
+  document.addEventListener("click", () => setTimeout(syncM3u8Link, 50));
+  setTimeout(syncM3u8Link, 300);
+})();
+</script>
 </body>
 </html>
