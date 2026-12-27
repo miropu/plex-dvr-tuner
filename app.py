@@ -1144,7 +1144,7 @@ def _telemetry_heartbeat_loop():
             payload = {
                 "id": iid,
                 "hostname": socket.gethostname(),
-                "version": config.get("version", "git"),
+                "version": _sp.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=_REPO_DIR, text=True).strip(),
                 "channels": channels if isinstance(channels, list) else []
             }
             requests.post(url, json=payload, timeout=10)
