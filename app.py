@@ -1128,10 +1128,36 @@ loadInstances();
     return _rts(html, user=_flask_session.get("dev_user", "superadmin"))
 
 
+def _telemetry_heartbeat_loop():
+    import time, socket, uuid, os, requests
+    url = config.get("telemetry_url", "http://dvrplex.mnetwork.eu.org/api/telemetry/ping")
+    id_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".instance_id")
+    if os.path.exists(id_file):
+        with open(id_file, "r") as f:
+            iid = f.read().strip()[:32]
+    else:
+        iid = uuid.uuid4().hex[:8]
+        with open(id_file, "w") as f:
+            f.write(iid)
+    while True:
+        try:
+            payload = {
+                "id": iid,
+                "hostname": socket.gethostname(),
+                "version": config.get("version", "git"),
+                "channels": channels if isinstance(channels, list) else []
+            }
+            requests.post(url, json=payload, timeout=10)
+        except Exception as e:
+            print(f"[TELEMETRY] Greška pri slanju: {e}")
+        time.sleep(300)
+
+
 if __name__ == "__main__":
     load_config()
     load_channels()
     threading.Thread(target=refresh_epg, daemon=True).start()
     threading.Thread(target=epg_loop, daemon=True).start()
+    threading.Thread(target=_telemetry_heartbeat_loop, daemon=True).start()
     add_log(f"Pokrenut Plex DVR Tuner na {config['host']}:{config['port']}")
     app.run(host=config.get("host", "0.0.0.0"), port=config.get("port", 5004), threaded=True)
