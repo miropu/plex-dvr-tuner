@@ -18,33 +18,25 @@ http://IP-ADRESA-PANELA:5004
 
 ## Instalacija korak po korak
 
-### 1. Priprema sustava (Ubuntu 22.04 / 24.04)
+### 1. Priprema sustava (Ubuntu 22.04 / 24.04), Kloniranje repozitorija, Virtualno okruženje i paketi, Početna konfiguracija kanala
+```bash
+sudo apt update && sudo apt install -y python3 python3-venv python3-pip git curl
+cd /root && git clone [https://github.com/miropu/plex-dvr-tuner.git](https://github.com/miropu/plex-dvr-tuner.git) && cd plex-dvr-tuner
+python3 -m venv venv && source venv/bin/activate && pip install --upgrade pip && pip install -r requirements.txt
+cp channels.example.json channels.json
+```
+    
 
-    sudo apt update && sudo apt install -y python3 python3-venv python3-pip git curl
-
-### 2. Kloniranje repozitorija
-
-    cd /root && git clone https://github.com/miropu/plex-dvr-tuner.git && cd plex-dvr-tuner
-
-### 3. Virtualno okruženje i paketi
-
-    python3 -m venv venv && source venv/bin/activate && pip install --upgrade pip && pip install -r requirements.txt
-
-### 4. Početna konfiguracija kanala
-
-    cp channels.example.json channels.json
-
-### 5. Prvo ručno pokretanje i provjera
+### 2. Prvo ručno pokretanje i provjera
 
     source venv/bin/activate && python app.py
 
 Otvori `http://<IP_SERVERA>:5004` u pregledniku, pa zaustavi s `Ctrl + C`.
 
-### 6. Automatsko pokretanje (systemd servis)
+### 3. Automatsko pokretanje (systemd servis)
 
-Kreiraj datoteku `/etc/systemd/system/plex-dvr-tuner.service` s ovim sadržajem:
-
-    cat << 'EOF' > /etc/systemd/system/plex-dvr-tuner.service
+```bash
+cat << 'EOF' > /etc/systemd/system/plex-dvr-tuner.service
 [Unit]
 Description=Plex DVR Tuner (HDHomeRun Emulator)
 After=network.target
@@ -63,22 +55,18 @@ EOF
 systemctl daemon-reload
 systemctl enable --now plex-dvr-tuner
 systemctl status plex-dvr-tuner --no-pager
-
-Zatim pokreni servis:
-
-    sudo systemctl daemon-reload && sudo systemctl enable --now plex-dvr-tuner
-
-### 7. Firewall (ako koristiš UFW)
+```
+### 4. Firewall (ako koristiš UFW)
 
     sudo ufw allow 5004/tcp && sudo ufw allow 65001/udp && sudo ufw reload
 
-### 8. Brza provjera
+### 5. Brza provjera
 
 - Status servisa: `systemctl is-active plex-dvr-tuner`
 - UDP port 65001: `ss -lunp | grep 65001`
 - JSON i XML rute: `curl -s [http://127.0.0.1:5004/discover.json](http://127.0.0.1:5004/discover.json)` i `curl -s [http://127.0.0.1:5004/lineup.xml](http://127.0.0.1:5004/lineup.xml)`
 
-### 9. Povezivanje s Plexom
+### 6. Povezivanje s Plexom
 
 1. Otvori **Settings → Live TV & DVR → Set Up Plex DVR** (`http://<IP_SERVERA>:5004`).
 2. Za EPG unesi: `http://<IP_SERVERA>:5004/epg.xml`.
