@@ -29,7 +29,7 @@ SERVER_IP=$(hostname -I | awk '{print $1}')
 cat << EOF > config.json
 {
   "friendly_name": "Plex DVR Tuner",
-  "tuner_count": 4,
+  "tuner_count": 100,
   "base_url": "http://${SERVER_IP}:5004",
   "host": "0.0.0.0",
   "port": 5004
