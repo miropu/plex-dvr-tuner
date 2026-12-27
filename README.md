@@ -24,7 +24,7 @@ http://IP-ADRESA-PANELA:5004
 
 ### 2. Kloniranje repozitorija
 
-    cd /root && git clone [https://github.com/miropu/plex-dvr-tuner.git](https://github.com/miropu/plex-dvr-tuner.git) && cd plex-dvr-tuner
+    cd /root && git clone https://github.com/miropu/plex-dvr-tuner.git && cd plex-dvr-tuner
 
 ### 3. Virtualno okruženje i paketi
 
