@@ -1153,6 +1153,117 @@ def _telemetry_heartbeat_loop():
         time.sleep(300)
 
 
+# --- WEB LOGIN ZAŠTITA ---
+import secrets as _secrets
+from flask import request as _req_auth, session as _sess_auth, redirect as _redir_auth, jsonify as _json_auth
+
+if not getattr(app, "secret_key", None):
+    app.secret_key = config.get("secret_key") or _secrets.token_hex(32)
+
+_PUBLIC_PREFIXES = (
+    "/login",
+    "/logout",
+    "/discover.json",
+    "/lineup.json",
+    "/lineup_status.json",
+    "/device.xml",
+    "/auto/",
+    "/stream/",
+    "/play/",
+    "/epg",
+    "/xmltv",
+    "/m3u",
+    "/logo/",
+    "/lineup.post",
+    "/tuner/",
+    "/api/telemetry/ping",
+    "/dev",
+    "/api/dev/",
+    "/static/",
+    "/favicon.ico",
+)
+
+@app.before_request
+def _require_web_login():
+    p = _req_auth.path or "/"
+    if any(p == pref or p.startswith(pref) for pref in _PUBLIC_PREFIXES):
+        return None
+    if _sess_auth.get("web_logged_in") or _sess_auth.get("dev_logged_in"):
+        return None
+    if p.startswith("/api/"):
+        return _json_auth({"error": "Unauthorized"}), 401
+    return _redir_auth("/login")
+
+@app.route("/login", methods=["GET", "POST"])
+def web_login():
+    err = ""
+    if _req_auth.method == "POST":
+        u = (_req_auth.form.get("username") or "").strip()
+        pw = _req_auth.form.get("password") or ""
+        valid_u = config.get("auth_user", "admin")
+        valid_pw = config.get("auth_pass", "admin")
+        if u == valid_u and pw == valid_pw:
+            _sess_auth["web_logged_in"] = True
+            _sess_auth["web_user"] = u
+            return _redir_auth("/")
+        err = "Pogrešno korisničko ime ili lozinka."
+    return f"""<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prijava — Plex DVR Tuner</title>
+<style>
+  body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background:#f4f6f9; display:flex; align-items:center; justify-content:center; height:100vh; margin:0; }}
+  .card {{ background:#fff; padding:2rem; border-radius:10px; box-shadow:0 4px 20px rgba(0,0,0,.08); width:100%; max-width:340px; }}
+  h2 {{ margin:0 0 1.2rem; font-size:1.3rem; color:#1f2937; text-align:center; }}
+  input {{ width:100%; box-sizing:border-box; padding:.65rem .8rem; margin-bottom:.9rem; border:1px solid #d1d5db; border-radius:6px; font-size:.95rem; }}
+  button {{ width:100%; padding:.7rem; background:#1d4ed8; color:#fff; border:none; border-radius:6px; font-size:1rem; font-weight:600; cursor:pointer; }}
+  button:hover {{ background:#1e40af; }}
+  .err {{ color:#dc2626; font-size:.88rem; margin-bottom:.8rem; text-align:center; }}
+  .dev-link {{ display:block; text-align:center; margin-top:1.2rem; font-size:.75rem; color:#9ca3af; text-decoration:none; }}
+</style>
+</head>
+<body>
+  <div class="card">
+    <h2>Plex DVR Tuner</h2>
+    {f'<div class="err">{err}</div>' if err else ''}
+    <form method="post">
+      <input type="text" name="username" placeholder="Korisničko ime" required autofocus>
+      <input type="password" name="password" placeholder="Lozinka" required>
+      <button type="submit">Prijavi se</button>
+    </form>
+  </div>
+</body>
+</html>"""
+
+@app.route("/logout")
+def web_logout():
+    _sess_auth.pop("web_logged_in", None)
+    _sess_auth.pop("web_user", None)
+    return _redir_auth("/login")
+
+@app.route("/api/change_password", methods=["POST"])
+def api_change_password():
+    if not (_sess_auth.get("web_logged_in") or _sess_auth.get("dev_logged_in")):
+        return _json_auth({"ok": False, "error": "Unauthorized"}), 401
+    data = _req_auth.get_json(silent=True) or {}
+    old_pw = data.get("old_password") or ""
+    new_pw = data.get("new_password") or ""
+    new_user = (data.get("new_username") or config.get("auth_user", "admin")).strip()
+    if old_pw != config.get("auth_pass", "admin") and not _sess_auth.get("dev_logged_in"):
+        return _json_auth({"ok": False, "error": "Trenutna lozinka nije točna."}), 400
+    if len(new_pw) < 4:
+        return _json_auth({"ok": False, "error": "Nova lozinka mora imati barem 4 znaka."}), 400
+    config["auth_user"] = new_user or "admin"
+    config["auth_pass"] = new_pw
+    import json as _json_mod
+    with open("/root/plex-dvr-tuner/config.json", "w", encoding="utf-8") as cf:
+        _json_mod.dump(config, cf, indent=2, ensure_ascii=False)
+    return _json_auth({"ok": True})
+# --- KRAJ WEB LOGIN ZAŠTITE ---
+
+
 if __name__ == "__main__":
     load_config()
     load_channels()
