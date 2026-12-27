@@ -51,6 +51,7 @@ def load_channels():
         for c in data:
             c["URL"] = f"{base}/stream/{c['GuideNumber']}"
             c.setdefault("BackupURL", "")
+            c.setdefault("ForceBackup", False)
             c.setdefault("Enabled", True)
         with lock:
             channels = data
@@ -64,6 +65,7 @@ def save_channels():
         for c in channels:
             c["URL"] = f"{base}/stream/{c['GuideNumber']}"
             c.setdefault("BackupURL", "")
+            c.setdefault("ForceBackup", False)
             c.setdefault("Enabled", True)
         with open(CHANNELS_FILE, "w", encoding="utf-8") as f:
             json.dump(channels, f, indent=2, ensure_ascii=False)
@@ -174,7 +176,7 @@ def index(): return send_from_directory("web", "index.html")
 @app.route("/discover.json")
 def discover():
     base = config["base_url"].rstrip("/")
-    return jsonify({"FriendlyName": config.get("friendly_name", "Plex DVR Tuner"), "ModelNumber": "HDHR5-4DT", "FirmwareName": "hdhomerun5_dvr", "FirmwareVersion": "20261201", "DeviceID": config.get("device_id", "1234ABCD"), "DeviceAuth": "customauth", "BaseURL": base, "LineupURL": f"{base}/lineup.json", "TunerCount": int(config.get("tuner_count", 4))})
+    return jsonify({"FriendlyName": config.get("friendly_name", "Plex DVR Tuner"), "ModelNumber": "HDHR5-4DT", "FirmwareName": "hdhomerun5_dvr", "FirmwareVersion": "20261201", "DeviceID": config.get("device_id", DEVICE_ID), "DeviceAuth": "customauth", "BaseURL": base, "LineupURL": f"{base}/lineup.json", "TunerCount": int(config.get("tuner_count", 4))})
 
 @app.route("/lineup_status.json")
 def lineup_status(): return jsonify({"ScanInProgress": 0, "ScanPossible": 1, "Source": "Antenna", "SourceList": ["Antenna"]})
@@ -267,6 +269,20 @@ def serve_epg():
         rebuild_filtered_epg()
     return send_from_directory(os.path.dirname(os.path.abspath(__file__)), "epg_filtered.xml", mimetype="application/xml")
 
+
+@app.route("/api/channels/<num>/toggle_backup", methods=["POST"])
+def api_toggle_backup(num):
+    with lock:
+        ch = next((c for c in channels if c["GuideNumber"] == num), None)
+        if not ch:
+            return jsonify({"error": "Kanal nije pronađen"}), 404
+        if not ch.get("BackupURL", "").strip():
+            return jsonify({"error": "Kanal nema postavljen backup URL"}), 400
+        ch["ForceBackup"] = not bool(ch.get("ForceBackup", False))
+        state = ch["ForceBackup"]
+    save_channels()
+    return jsonify({"ok": True, "ForceBackup": state})
+
 @app.route("/stream/<num>")
 def stream_ch(num):
     with lock: ch = next((c for c in channels if c["GuideNumber"] == num), None)
@@ -274,9 +290,13 @@ def stream_ch(num):
     if not ch.get("Enabled", True): return Response("Kanal je privremeno ugašen", status=503)
 
     tid, ip = f"{num}-{time.time()}", request.remote_addr
-    sources = [("Glavni", ch["SourceURL"])]
-    if ch.get("BackupURL", "").strip():
-        sources.append(("Backup", ch["BackupURL"].strip()))
+    bkp_url = ch.get("BackupURL", "").strip()
+    if bkp_url and ch.get("ForceBackup", False):
+        sources = [("Backup", bkp_url), ("Glavni", ch["SourceURL"])]
+    else:
+        sources = [("Glavni", ch["SourceURL"])]
+        if bkp_url:
+            sources.append(("Backup", bkp_url))
 
     with lock:
         active_tuners[tid] = {
@@ -324,7 +344,7 @@ def api_status():
     with lock:
         return jsonify({
             "friendly_name": config.get("friendly_name", "Plex DVR Tuner"),
-            "device_id": config.get("device_id", "1234ABCD"),
+            "device_id": config.get("device_id", DEVICE_ID),
             "tuner_count": config.get("tuner_count", 4),
             "active_tuners": list(active_tuners.values()),
             "channel_count": len(channels),
@@ -510,6 +530,35 @@ def delete_recording(filename):
         return jsonify({"status": "deleted"})
     return jsonify({"error": "Datoteka nije pronađena."}), 404
 
+
+
+@app.route("/logos/<country>/<path:filename>", methods=["GET"])
+def serve_local_logo(country, filename):
+    from flask import send_from_directory
+    if country not in ("hr", "rs"):
+        return Response("Not found", status=404)
+    logo_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web", "logos", country)
+    return send_from_directory(logo_dir, filename)
+
+@app.route("/api/logos", methods=["GET"])
+def api_logos():
+    base_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web", "logos")
+    items = []
+    for folder, label in (("hr", "HR"), ("rs", "RS")):
+        d = os.path.join(base_dir, folder)
+        if not os.path.isdir(d):
+            continue
+        for name in sorted(os.listdir(d)):
+            if name.lower().endswith(".png"):
+                clean_name = name[:-4].replace("-", " ").replace("_", " ").strip()
+                items.append({
+                    "name": clean_name,
+                    "filename": name,
+                    "country": label,
+                    "url": f"/logos/{folder}/{name}",
+                })
+    items.sort(key=lambda x: x["name"].lower())
+    return jsonify({"ok": True, "count": len(items), "logos": items})
 
 @app.route("/api/epg_channels")
 def list_epg_channels():
@@ -701,6 +750,25 @@ import socket as _sock
 import uuid as _uuid
 from datetime import datetime as _dt
 from flask import redirect as _redirect, render_template_string as _rts
+
+
+def _get_device_id():
+    import hashlib, uuid
+    raw = ""
+    for path in ("/etc/machine-id", "/var/lib/dbus/machine-id"):
+        if os.path.exists(path):
+            try:
+                raw = open(path, "r", encoding="utf-8").read().strip()
+                if raw:
+                    break
+            except Exception:
+                pass
+    if not raw:
+        raw = str(uuid.getnode())
+    return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:8].upper()
+
+DEVICE_ID = _get_device_id()
+
 
 _INSTANCES_FILE = "/root/plex-dvr-tuner/instances.json"
 _INSTANCE_ID_FILE = "/root/plex-dvr-tuner/.instance_id"
