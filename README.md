@@ -4,12 +4,16 @@
 <img width="1439" height="654" alt="Slika zaslona 2026-12-26 u 14 58 35" src="https://github.com/user-attachments/assets/11bafa3b-c2d2-4098-bd5f-2b2016dcb483" />
 # Plex DVR Tuner
 
-Lagani Python/Flask emulator HDHomeRun mrežnog tunera namijenjen za **Plex Live TV & DVR** (kao i Jellyfin, Emby i VLC). Pretvara IPTV kanale u standardni mrežni tuner, filtrira velike XMLTV EPG datoteke, čisti pokvarene i duple logotipe kanala te nudi web sučelje za upravljanje kanalima.
-
+🇭🇷 Hrvatski
+Lagani Python/Flask emulator HDHomeRun mrežnog tunera namijenjen za Plex Live TV & DVR (kao i Jellyfin, Emby i VLC). Pretvara IPTV kanale u standardni mrežni tuner, filtrira velike XMLTV EPG datoteke, čisti pokvarene i duple logotipe kanala te nudi web sučelje za upravljanje kanalima.
 http://IP-ADRESA-PANELA:5004
 login: admin/admin
 
-## Značajke
+🇬🇧 English
+Lightweight Python/Flask emulator of an HDHomeRun network tuner designed for Plex Live TV & DVR (as well as Jellyfin, Emby, and VLC). It converts IPTV channels into a standard network tuner, filters large XMLTV EPG files, cleans up broken and duplicate channel logos, and provides a web interface for channel management.
+http://PANEL-IP-ADDRESS:5004
+login: admin/admin
+## Značajke / Features
 
 🇭🇷 Hrvatski
 Plex DVR Tuner je lagana samoostana web aplikacija (napisana u Pythonu/Flasku) koja emulira mrežni TV tuner HDHomeRun (model HDHR5-4DT) i omogućuje izravno povezivanje IPTV/M3U izvora s Plex Live TV & DVR sustavom putem Direct Streama (bez transkodinga).
@@ -106,18 +110,30 @@ echo "======================================"
 - **Restart:** `sudo systemctl restart plex-dvr-tuner`
 - **Ažuriranje:** `cd /root/plex-dvr-tuner && git pull origin main && sudo systemctl restart plex-dvr-tuner`
 
-## Napomene
+## Napomene / Notes
 
-- **Službena HDHomeRun aplikacija:** Prepoznaje uređaj putem UDP discoveryja, ali reprodukcija ne radi jer traži SiliconDust cloud `DeviceAuth` i njihov vlasnički TCP protokol. Koristi **Plex**, **Jellyfin**, **Emby** ili **VLC**.
-- **Privatnost:** `channels.json`, `channels.m3u`, `config.json`, `epg_cache.xml`, `epg_filtered.xml` i `venv/` su isključeni putem `.gitignore`.
+🇭🇷 Hrvatski
+Službena HDHomeRun aplikacija: Prepoznaje uređaj putem UDP discoveryja, ali reprodukcija ne radi jer traži SiliconDust cloud DeviceAuth i njihov vlasnički TCP protokol. Koristi Plex, Jellyfin, Emby ili VLC.
+Privatnost: channels.json, channels.m3u, config.json, epg_cache.xml, epg_filtered.xml i venv/ su isključeni putem .gitignore.
 
-## Autorska prava i uvjeti korištenja
+🇬🇧 English
+Official HDHomeRun app: Detects the device via UDP discovery, but playback does not work because it requires SiliconDust cloud DeviceAuth and their proprietary TCP protocol. Use Plex, Jellyfin, Emby, or VLC.
+Privacy: channels.json, channels.m3u, config.json, epg_cache.xml, epg_filtered.xml, and venv/ are excluded via .gitignore.
 
-© 2026 **Miro**. Sva prava pridržana.
+## Autorska prava i uvjeti korištenja / Copyright and Terms of Use
 
+🇭🇷 Hrvatski
+© 2026 Miro. Sva prava pridržana.
 Ovaj softver i prateća dokumentacija zaštićeni su autorskim pravima. Njegovo korištenje podliježe sljedećim uvjetima:
+Isključivo nekomercijalna upotreba: Projekt je namijenjen isključivo za osobnu, edukativnu i nekomercijalnu upotrebu. Komercijalno korištenje, prodaja, iznajmljivanje ili ugrađivanje ovog softvera u plaćene usluge bez izričitog pisanog odobrenja autora je zabranjeno.
+Zabrana neovlaštene distribucije streamova: Ovaj alat je isključivo mrežni emulator (poslužitelj sučelja) i ne sadrži niti isporučuje bilo kakav medijski sadržaj, IPTV liste ili streamove. Strogo je zabranjeno korištenje ovog softvera za neovlašteno distribuiranje, reemitiranje, dijeljenje ili javno prikazivanje zaštićenih online streamova i sadržaja trećih strana.
+Odgovornost korisnika: Korisnik je isključivo odgovoran za zakonitost izvora koje povezuje sa sustavom te za poštivanje autorskih prava i važećih propisa u svojoj nadležnosti. Autor ne snosi nikakvu odgovornost za eventualnu zloupotrebu softvera.
+Bez jamstva: Softver se ustupa u stanju „kakav jest” (as is), bez ikakvih izričitih ili prešutnih jamstava.
 
-- **Isključivo nekomercijalna upotreba:** Projekt je namijenjen isključivo za osobnu, edukativnu i nekomercijalnu upotrebu. Komercijalno korištenje, prodaja, iznajmljivanje ili ugrađivanje ovog softvera u plaćene usluge bez izričitog pisanog odobrenja autora je zabranjeno.
-- **Zabrana neovlaštene distribucije streamova:** Ovaj alat je isključivo mrežni emulator (poslužitelj sučelja) i **ne sadrži niti isporučuje** bilo kakav medijski sadržaj, IPTV liste ili streamove. Strogo je zabranjeno korištenje ovog softvera za neovlašteno distribuiranje, reemitiranje, dijeljenje ili javno prikazivanje zaštićenih online streamova i sadržaja trećih strana.
-- **Odgovornost korisnika:** Korisnik je isključivo odgovoran za zakonitost izvora koje povezuje sa sustavom te za poštivanje autorskih prava i važećih propisa u svojoj nadležnosti. Autor ne snosi nikakvu odgovornost za eventualnu zloupotrebu softvera.
-- **Bez jamstva:** Softver se ustupa u stanju „kakav jest” (*as is*), bez ikakvih izričitih ili prešutnih jamstava.
+🇬🇧 English
+© 2026 Miro. All rights reserved.
+This software and accompanying documentation are protected by copyright. Its use is subject to the following terms:
+Strictly non-commercial use: This project is intended strictly for personal, educational, and non-commercial use. Commercial use, sale, rental, or integration of this software into paid services without the author's express written permission is prohibited.
+Prohibition of unauthorized stream distribution: This tool is strictly a network emulator (interface server) and does not contain or provide any media content, IPTV lists, or streams. The use of this software for unauthorized distribution, retransmission, sharing, or public display of protected online streams and third-party content is strictly prohibited.
+User responsibility: The user is solely responsible for the legality of the sources connected to the system and for complying with copyright laws and applicable regulations in their jurisdiction. The author assumes no liability for any misuse of the software.
+No warranty: The software is provided "as is", without warranty of any kind, express or implied.
