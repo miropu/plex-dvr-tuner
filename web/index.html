@@ -59,6 +59,23 @@ cat << 'EOF' >> /root/plex-dvr-tuner/web/index.html
 .lang-switch button{border:none;background:transparent;padding:5px 8px;border-radius:4px;cursor:pointer;font-size:12px;font-weight:600;color:#334155;line-height:1}
 .lang-switch button.active{background:#1d4ed8;color:#fff}
 </style>
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const fixInline = () => {
+      document.querySelectorAll("[style]").forEach((el) => {
+        const st = el.getAttribute("style") || "";
+        if (/background(-color)?\s*:\s*(#fff|#ffffff|white|rgb\(255)/i.test(st)) {
+          el.style.setProperty("background-color", "rgba(13, 27, 51, 0.90)", "important");
+        }
+        if (/color\s*:\s*(#000|#111|#1f2937|#333|black|rgb\(0)/i.test(st)) {
+          el.style.setProperty("color", "#f8fafc", "important");
+        }
+      });
+    };
+    fixInline();
+    new MutationObserver(fixInline).observe(document.body, { childList: true, subtree: true });
+  });
+</script>
 </head>
 <body>
 <div class="shell">
@@ -166,8 +183,8 @@ cat << 'EOF' >> /root/plex-dvr-tuner/web/index.html
   </table>
 </div>
 
-  <div id="info-panel" style="display:none; padding:22px 24px; line-height:1.6; color:#2c3238;">
-    <h2 style="margin:0 0 12px; font-size:18px; color:#102a43; border-bottom:1px solid #e1e4e8; padding-bottom:8px;">
+  <div id="info-panel" style="display:none; padding:22px 24px; line-height:1.6; color:#ffffff;">
+    <h2 style="margin:0 0 12px; font-size:18px; color:#ffffff; border-bottom:1px solid rgba(255,255,255,0.28); padding-bottom:8px;">
       Autorska prava i uvjeti korištenja
     </h2>
     <p style="margin:0 0 12px; font-size:14px;">
@@ -810,7 +827,7 @@ async function changePassword() {
   }
 
   const infoHrHTML = `
-    <h2 style="margin:0 0 12px; font-size:18px; color:#102a43; border-bottom:1px solid #e1e4e8; padding-bottom:8px;">
+    <h2 style="margin:0 0 12px; font-size:18px; color:#ffffff; border-bottom:1px solid rgba(255,255,255,0.28); padding-bottom:8px;">
       Autorska prava i uvjeti korištenja
     </h2>
     <p style="margin:0 0 12px; font-size:14px;">
@@ -835,7 +852,7 @@ async function changePassword() {
     </ul>`;
 
   const infoEnHTML = `
-    <h2 style="margin:0 0 12px; font-size:18px; color:#102a43; border-bottom:1px solid #e1e4e8; padding-bottom:8px;">
+    <h2 style="margin:0 0 12px; font-size:18px; color:#ffffff; border-bottom:1px solid rgba(255,255,255,0.28); padding-bottom:8px;">
       Copyright and Terms of Use
     </h2>
     <p style="margin:0 0 12px; font-size:14px;">
@@ -886,5 +903,162 @@ async function changePassword() {
   });
 })();
 </script>
+<style id="plex-dvr-theme">
+  html, body {
+    min-height: 100vh;
+    padding: 24px 14px !important;
+    background:
+      radial-gradient(circle at 82% 14%, rgba(147, 197, 253, 0.26), transparent 45%),
+      radial-gradient(circle at 18% 85%, rgba(37, 99, 235, 0.22), transparent 50%),
+      linear-gradient(45deg, #040d1a 0%, #091d3a 42%, #14386c 82%, #244f8c 100%) !important;
+    color: #f8fafc !important;
+  }
+
+  .shell {
+    max-width: 1020px !important;
+    margin: 0 auto !important;
+    border-radius: 22px !important;
+    overflow: hidden !important;
+    background: rgba(9, 20, 38, 0.84) !important;
+    border: 1px solid rgba(186, 214, 255, 0.28) !important;
+    box-shadow: 0 28px 72px rgba(0, 0, 0, 0.55) !important;
+  }
+
+  /* Zaglavlje (<header>) */
+  .shell > header,
+  .shell > header .brand,
+  .shell > header .brand > div {
+    background: rgba(12, 27, 52, 0.94) !important;
+    color: #f8fafc !important;
+    border-color: rgba(186, 214, 255, 0.16) !important;
+  }
+  .shell > header #dn,
+  .shell > header h1 {
+    color: #f8fafc !important;
+  }
+  .shell > header .meta {
+    background: transparent !important;
+    border: 0 !important;
+    color: #94a3b8 !important;
+  }
+  .shell > header .logo {
+    background: linear-gradient(135deg, #1b2230, #0d131f) !important;
+    border: 1px solid rgba(245, 158, 11, 0.65) !important;
+    border-radius: 12px !important;
+  }
+  .shell > header .lang-switch button {
+    background: rgba(255, 255, 255, 0.08) !important;
+    color: #e2e8f0 !important;
+    border: 1px solid rgba(186, 214, 255, 0.24) !important;
+    border-radius: 8px !important;
+  }
+  .shell > header #btn-upgrade {
+    border-radius: 8px !important;
+  }
+
+  /* Navigacija / tabovi (<nav>) */
+  .shell > nav {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    padding: 10px 16px !important;
+    background: rgba(7, 16, 32, 0.94) !important;
+    border-bottom: 1px solid rgba(186, 214, 255, 0.16) !important;
+  }
+  .shell > nav button {
+    background: rgba(255, 255, 255, 0.06) !important;
+    color: #cbd5e1 !important;
+    border: 1px solid rgba(186, 214, 255, 0.16) !important;
+    border-bottom: 2px solid transparent !important;
+    border-radius: 10px !important;
+    padding: 7px 14px !important;
+  }
+  .shell > nav button:hover {
+    background: rgba(59, 130, 246, 0.22) !important;
+    color: #ffffff !important;
+  }
+  .shell > nav button.a {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.24), rgba(37, 99, 235, 0.38)) !important;
+    color: #fbbf24 !important;
+    border-color: rgba(251, 191, 36, 0.75) !important;
+    border-bottom-color: #fbbf24 !important;
+  }
+
+  /* Paneli, kartice, forme, tablice */
+  .shell .p,
+  .shell .form-grid,
+  .shell #p-ch > div {
+    background: rgba(13, 28, 54, 0.74) !important;
+    color: #f8fafc !important;
+    border-color: rgba(186, 214, 255, 0.18) !important;
+  }
+  .shell .card {
+    background: rgba(15, 31, 58, 0.68) !important;
+    border: 1px solid rgba(186, 214, 255, 0.20) !important;
+    border-radius: 14px !important;
+  }
+  .shell .card .lbl { color: #94a3b8 !important; }
+  .shell .card .val { color: #f8fafc !important; }
+  .shell label, .shell .form-row { color: #e2e8f0 !important; }
+  .shell input, .shell select, .shell textarea, .shell code, .shell pre {
+    background-color: rgba(6, 15, 30, 0.78) !important;
+    color: #f8fafc !important;
+    border: 1px solid rgba(186, 214, 255, 0.26) !important;
+    border-radius: 10px !important;
+  }
+  .shell table, .shell thead, .shell tbody, .shell tr, .shell th, .shell td {
+    background-color: rgba(11, 24, 46, 0.60) !important;
+    color: #f8fafc !important;
+    border-color: rgba(186, 214, 255, 0.14) !important;
+  }
+  .shell th, .shell thead th { background-color: rgba(23, 46, 92, 0.82) !important; }
+  .shell tbody tr:hover, .shell tbody tr:hover td { background-color: rgba(59, 130, 246, 0.22) !important; }
+  .shell footer, .shell .footer {
+    background: rgba(7, 16, 32, 0.86) !important;
+    color: #94a3b8 !important;
+    border-top: 1px solid rgba(186, 214, 255, 0.14) !important;
+  }
+</style>
+<style id="plex-dvr-info-fix">
+  .shell .p,
+  .shell .p h1, .shell .p h2, .shell .p h3, .shell .p h4,
+  .shell .p p, .shell .p li, .shell .p ul, .shell .p ol,
+  .shell .p span, .shell .p strong, .shell .p b, .shell .p small {
+    color: #e2e8f0 !important;
+    opacity: 1 !important;
+  }
+  .shell .p h2, .shell .p h3 {
+    color: #f8fafc !important;
+  }
+  .shell .p a {
+    color: #93c5fd !important;
+  }
+  .shell .p hr {
+    border: 0 !important;
+    border-top: 1px solid rgba(186, 214, 255, 0.25) !important;
+    opacity: 1 !important;
+  }
+  .shell .p li::marker {
+    color: #60a5fa !important;
+  }
+  /* Lagani stakleni okvir oko Info bloka radi boljeg kontrasta */
+  .shell #p-info, .shell #p-in, .shell [id*="info"].p {
+    background: rgba(9, 20, 38, 0.86) !important;
+    padding: 20px 24px !important;
+    border-radius: 14px !important;
+    border: 1px solid rgba(186, 214, 255, 0.16) !important;
+  }
+</style>
+<style id="plex-dvr-info-white">
+  /* Bijeli tekst samo u Info panelu (i ako dijeli kontejner s Plex DVR panelom) */
+  #p-info, #p-info *,
+  #p-in, #p-in *,
+  [id*="info"].p, [id*="info"].p *,
+  #p-px:has(h2, h3) :is(h1, h2, h3, h4, p, li, ul, ol, span, strong, b, small, hr) {
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+    opacity: 1 !important;
+  }
+</style>
 </body>
 </html>

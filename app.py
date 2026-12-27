@@ -983,6 +983,96 @@ def dev_admin_page():
   .b-local{background:#d1e7dd;color:#0f5132}
   .b-remote{background:#cfe2ff;color:#084298}
 </style>
+<style id="plex-dvr-admin-theme">
+  html, body {
+    min-height: 100vh;
+    margin: 0;
+    padding: 24px 14px !important;
+    background:
+      radial-gradient(circle at 82% 14%, rgba(147, 197, 253, 0.26), transparent 45%),
+      radial-gradient(circle at 18% 85%, rgba(37, 99, 235, 0.22), transparent 50%),
+      linear-gradient(45deg, #040d1a 0%, #091d3a 42%, #14386c 82%, #244f8c 100%) !important;
+    color: #f8fafc !important;
+  }
+  .container, .wrap, .shell, .card-main, main, body > div {
+    max-width: 1120px;
+    margin: 0 auto;
+  }
+  body > div, .panel, .box, .card {
+    background: rgba(9, 20, 38, 0.86) !important;
+    color: #f8fafc !important;
+    border: 1px solid rgba(186, 214, 255, 0.24) !important;
+    border-radius: 18px !important;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.48) !important;
+  }
+  h1, h2, h3, .muted, .sub, small, p, label {
+    color: #e2e8f0 !important;
+  }
+  table, thead, tbody, tr, th, td {
+    background-color: rgba(11, 24, 46, 0.65) !important;
+    color: #f1f5f9 !important;
+    border-color: rgba(186, 214, 255, 0.14) !important;
+  }
+  th, thead th {
+    background-color: rgba(23, 46, 92, 0.88) !important;
+    color: #ffffff !important;
+  }
+  tbody tr:hover, tbody tr:hover td {
+    background-color: rgba(59, 130, 246, 0.22) !important;
+  }
+  a, button {
+    border-radius: 8px !important;
+  }
+  code, pre {
+    background: rgba(6, 15, 30, 0.82) !important;
+    color: #93c5fd !important;
+  }
+</style>
+<style id="plex-dvr-admin-fix2">
+  /* Header bar u Developer Adminu */
+  body > div > div:first-child,
+  body > div > header,
+  .topbar, .admin-header {
+    background: rgba(12, 27, 52, 0.94) !important;
+    color: #f8fafc !important;
+    border-bottom: 1px solid rgba(186, 214, 255, 0.16) !important;
+    border-radius: 16px 16px 0 0 !important;
+  }
+  body > div > div:first-child h1,
+  body > div > div:first-child p,
+  body > div > div:first-child small,
+  body > div > div:first-child span {
+    color: #f8fafc !important;
+    -webkit-text-fill-color: #f8fafc !important;
+    opacity: 1 !important;
+  }
+
+  /* Kartica "UKUPNO INSTALACIJA" */
+  body > div > div:nth-child(2) > div[style*="background"],
+  body > div [class*="stat"],
+  body > div [class*="kpi"],
+  body > div .card {
+    background: rgba(15, 31, 58, 0.86) !important;
+    color: #f8fafc !important;
+    border: 1px solid rgba(186, 214, 255, 0.22) !important;
+    border-radius: 14px !important;
+  }
+  body > div .card *,
+  body > div [class*="stat"] * {
+    color: #f8fafc !important;
+    -webkit-text-fill-color: #f8fafc !important;
+  }
+
+  /* TIP badgeovi (Lokalna / Udaljena) */
+  table td span,
+  table td .badge,
+  table td .pill {
+    background: rgba(30, 58, 138, 0.72) !important;
+    color: #e2e8f0 !important;
+    -webkit-text-fill-color: #e2e8f0 !important;
+    border: 1px solid rgba(186, 214, 255, 0.28) !important;
+  }
+</style>
 </head>
 <body>
   <div class="card">
@@ -1214,25 +1304,130 @@ def web_login():
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Prijava — Plex DVR Tuner</title>
 <style>
-  body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background:#f4f6f9; display:flex; align-items:center; justify-content:center; height:100vh; margin:0; }}
-  .card {{ background:#fff; padding:2rem; border-radius:10px; box-shadow:0 4px 20px rgba(0,0,0,.08); width:100%; max-width:340px; }}
-  h2 {{ margin:0 0 1.2rem; font-size:1.3rem; color:#1f2937; text-align:center; }}
-  input {{ width:100%; box-sizing:border-box; padding:.65rem .8rem; margin-bottom:.9rem; border:1px solid #d1d5db; border-radius:6px; font-size:.95rem; }}
-  button {{ width:100%; padding:.7rem; background:#1d4ed8; color:#fff; border:none; border-radius:6px; font-size:1rem; font-weight:600; cursor:pointer; }}
-  button:hover {{ background:#1e40af; }}
-  .err {{ color:#dc2626; font-size:.88rem; margin-bottom:.8rem; text-align:center; }}
-  .dev-link {{ display:block; text-align:center; margin-top:1.2rem; font-size:.75rem; color:#9ca3af; text-decoration:none; }}
+  * {{ box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif; }}
+  body {{
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background:
+      radial-gradient(circle at 85% 15%, rgba(186, 214, 255, 0.35), transparent 45%),
+      linear-gradient(45deg, #040d1a 0%, #091d3a 35%, #16407a 72%, #3a6db3 100%);
+    color: #f8fafc;
+    position: relative;
+    overflow: hidden;
+  }}
+  .bg-layer {{
+    position: fixed;
+    inset: 0;
+    background: url('/static/login-bg.png') center center / cover no-repeat;
+    opacity: 0.22;
+    mix-blend-mode: luminosity;
+    pointer-events: none;
+    z-index: 0;
+  }}
+  .card {{
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 390px;
+    margin: 20px;
+    padding: 36px 30px 28px;
+    background: rgba(15, 29, 53, 0.68);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-radius: 22px;
+    border: 1px solid rgba(186, 214, 255, 0.24);
+    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55);
+    text-align: center;
+  }}
+  .logo-wrap {{
+    width: 68px;
+    height: 68px;
+    margin: 0 auto 16px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #1b2230, #0d131f);
+    border: 1.5px solid rgba(245, 158, 11, 0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 10px 26px rgba(245, 158, 11, 0.22);
+  }}
+  .logo-wrap svg {{ width: 40px; height: 40px; }}
+  h2 {{ font-size: 24px; font-weight: 800; color: #ffffff; letter-spacing: -0.3px; }}
+  .subtitle {{ font-size: 12.5px; color: #cbd5e1; margin: 5px 0 24px; }}
+  .err {{
+    background: rgba(220, 38, 38, 0.22);
+    border: 1px solid rgba(248, 113, 113, 0.45);
+    color: #fecaca;
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 13px;
+    margin-bottom: 16px;
+    text-align: left;
+  }}
+  .form-group {{ text-align: left; margin-bottom: 15px; }}
+  .form-group label {{ display: block; font-size: 12.5px; font-weight: 600; color: #e2e8f0; margin-bottom: 6px; }}
+  input {{
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 11px;
+    border: 1px solid rgba(186, 214, 255, 0.28);
+    background: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+    font-size: 14px;
+    transition: all 0.2s ease;
+  }}
+  input::placeholder {{ color: rgba(203, 213, 225, 0.6); }}
+  input:focus {{
+    outline: none;
+    border-color: #60a5fa;
+    background: rgba(255, 255, 255, 0.14);
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
+  }}
+  button {{
+    width: 100%;
+    padding: 12px;
+    margin-top: 8px;
+    border: none;
+    border-radius: 11px;
+    background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 10px 24px rgba(37, 99, 235, 0.4);
+    transition: transform 0.15s ease, filter 0.2s ease;
+  }}
+  button:hover {{ transform: translateY(-1px); filter: brightness(1.08); }}
+  .footer-note {{ margin-top: 20px; font-size: 11.5px; color: #94a3b8; }}
 </style>
 </head>
 <body>
+  <div class="bg-layer"></div>
   <div class="card">
+    <div class="logo-wrap" aria-hidden="true">
+      <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M18 14H31L45 32L31 50H18L32 32L18 14Z" fill="#F59E0B"/>
+        <path d="M43 22C46.5 25 48.5 28.3 48.5 32C48.5 35.7 46.5 39 43 42" stroke="#F59E0B" stroke-width="3" stroke-linecap="round"/>
+        <path d="M48 16C53.2 20.4 56 26 56 32C56 38 53.2 43.6 48 48" stroke="#FBBF24" stroke-width="2.5" stroke-linecap="round" opacity="0.75"/>
+      </svg>
+    </div>
     <h2>Plex DVR Tuner</h2>
+    <div class="subtitle">HDHomeRun Network TV Tuner Emulator</div>
     {f'<div class="err">{err}</div>' if err else ''}
     <form method="post">
-      <input type="text" name="username" placeholder="Korisničko ime" required autofocus>
-      <input type="password" name="password" placeholder="Lozinka" required>
-      <button type="submit">Prijavi se</button>
+      <div class="form-group">
+        <label for="username">Username / Korisničko ime</label>
+        <input id="username" type="text" name="username" placeholder="admin" required autofocus>
+      </div>
+      <div class="form-group">
+        <label for="password">Password / Lozinka</label>
+        <input id="password" type="password" name="password" placeholder="••••••••" required>
+      </div>
+      <button type="submit">Sign In / Prijava</button>
     </form>
+    <div class="footer-note">Direct Stream &bull; No transcoding &bull; Linux / Raspberry Pi</div>
   </div>
 </body>
 </html>"""

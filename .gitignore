@@ -11,3 +11,10 @@ channels.m3u
 config.json
 instances.json
 .instance_id
+
+# Backupovi i privremene datoteke
+*.bak
+*.bak*
+*.tmp
+__pycache__/
+*.pyc
