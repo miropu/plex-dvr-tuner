@@ -1,7 +1,8 @@
 
+<img width="1439" height="654" alt="Slika zaslona 2026-12-27 u 19 50 55" src="https://github.com/user-attachments/assets/8813ea26-06f4-4894-982d-2ee3d009f015" />
 
-<img width="2048" height="2048" alt="Gemini_Generated_Image_3dcff10be0edaaf1" src="https://github.com/user-attachments/assets/0d2cf59f-2ea4-40e7-ab70-deb8bdcf4a58" />
-<img width="1439" height="654" alt="Slika zaslona 2026-12-26 u 14 58 35" src="https://github.com/user-attachments/assets/11bafa3b-c2d2-4098-bd5f-2b2016dcb483" />
+<img width="1439" height="654" alt="Slika zaslona 2026-12-27 u 19 50 43" src="https://github.com/user-attachments/assets/a73eba28-ef70-4e47-964b-3c5a6e80af5c" />
+
 # Plex DVR Tuner
 
 🇭🇷 Hrvatski
