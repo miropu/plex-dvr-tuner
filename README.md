@@ -11,11 +11,21 @@ login: admin/admin
 
 ## Značajke
 
-- **HDHomeRun emulacija:** Rute `/discover.json`, `/lineup.json`, `/lineup_status.json`, `/lineup.xml` i `/device.xml` s uključenim CORS zaglavljima.
-- **Automatsko pronalaženje na mreži:** Ugrađeni UDP discovery server na portu `65001` omogućuje Plexu da sam prepozna tuner na lokalnoj mreži.
-- **Optimizirano filtriranje EPG-a:** Pretvara veliki izvorni `epg_cache.xml` u lagani `epg_filtered.xml` na ruti `/epg.xml`.
-- **Popravak logotipa (`<icon>`):** Uklanja duple `<icon>` oznake, ispravlja pokvarene A1.hr URL-ove (`[https://www.a1.hr/rasporedhttps://](https://www.a1.hr/rasporedhttps://)...`) i ubacuje vlastite logotipe definirane u `channels.json`.
-- **Web sučelje:** Dodavanje, uređivanje, uključivanje/isključivanje kanala, unos custom logotipa i pretraživi padajući izbornik (`<datalist>`) za odabir `TVG ID`-a iz EPG-a.
+🇭🇷 Hrvatski
+Plex DVR Tuner je lagana samoostana web aplikacija (napisana u Pythonu/Flasku) koja emulira mrežni TV tuner HDHomeRun (model HDHR5-4DT) i omogućuje izravno povezivanje IPTV/M3U izvora s Plex Live TV & DVR sustavom putem Direct Streama (bez transkodinga).
+Što program radi
+Emulacija tunera za Plex: Generira standardne adrese potrebne za Plex (adresa tunera, Lineup JSON i XMLTV EPG) i upravlja aktivnim prijenosima s prikazom zauzetih tunera, izvora, klijenta i vremena pokretanja.
+Upravljanje kanalima: Podržava uvoz kanala iz M3U lista (URL ili lokalna datoteka), ručno dodavanje/uređivanje/brisanje, grupiranje kanala, pretraživanje baze logotipa (s filterima za HR i RS) te podršku za primarni i rezervni (backup) stream URL.
+EPG (TV vodič): Povezuje do tri različita XMLTV EPG izvora, nudi mapiranje TVG ID oznaka s automatskim prijedlozima i automatsko periodično osvježavanje (kao i ručno jednim klikom na Osvježi EPG).
+Dvojezično web sučelje (HR/EN): U zaglavlju ima prekidač sa zastavicama koji cijelo sučelje (uključujući tabove Status, Kanali, Postavke i EPG, Dnevnik, Plex DVR i Info) prebacuje između hrvatskog i engleskog jezika te pamti izbor u pregledniku.
+
+🇬🇧 English
+Plex DVR Tuner is a lightweight self-hosted web application (written in Python/Flask) that emulates an HDHomeRun (model HDHR5-4DT) network TV tuner and lets you connect IPTV/M3U sources directly to Plex Live TV & DVR via Direct Stream (no transcoding).
+What the program does
+Plex Tuner Emulation: Generates the standard endpoints required by Plex (tuner address, Lineup JSON, and XMLTV EPG) and manages active streams by displaying busy tuners, sources, clients, and start times.
+Channel Management: Supports importing channels from M3U playlists (URL or local file), manual add/edit/delete, channel grouping, searching the logo database (with HR and RS filters), and primary and backup stream URL support.
+EPG (TV Guide): Connects up to three different XMLTV EPG sources, provides TVG ID mapping with autocomplete suggestions, and handles scheduled automatic refreshes (as well as one-click manual refresh via Refresh EPG).
+Bilingual Web Interface (HR/EN): Features a header toggle with flags that switches the entire interface (including the Status, Channels, Settings & EPG, Log, Plex DVR, and Info tabs) between Croatian and English and remembers the selection in the browser.
 
 ## Instalacija korak po korak
 
