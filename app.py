@@ -176,7 +176,7 @@ def index(): return send_from_directory("web", "index.html")
 @app.route("/discover.json")
 def discover():
     base = config["base_url"].rstrip("/")
-    return jsonify({"FriendlyName": config.get("friendly_name", "Plex DVR Tuner"), "ModelNumber": "HDHR5-4DT", "FirmwareName": "hdhomerun5_dvr", "FirmwareVersion": "20261201", "DeviceID": config.get("device_id", DEVICE_ID), "DeviceAuth": "customauth", "BaseURL": base, "LineupURL": f"{base}/lineup.json", "TunerCount": int(config.get("tuner_count", 4))})
+    return jsonify({"FriendlyName": config.get("friendly_name", "Plex DVR Tuner"), "ModelNumber": "HDHR5-4DT", "FirmwareName": "hdhomerun5_atsc", "FirmwareVersion": "20261201", "DeviceID": config.get("device_id", DEVICE_ID), "DeviceAuth": "customauth", "BaseURL": base, "LineupURL": f"{base}/lineup.json", "TunerCount": int(config.get("tuner_count", 4))})
 
 @app.route("/lineup_status.json")
 def lineup_status(): return jsonify({"ScanInProgress": 0, "ScanPossible": 1, "Source": "Antenna", "SourceList": ["Antenna"]})
@@ -282,6 +282,10 @@ def api_toggle_backup(num):
         state = ch["ForceBackup"]
     save_channels()
     return jsonify({"ok": True, "ForceBackup": state})
+
+@app.route("/auto/v<num>")
+def auto_stream_ch(num):
+    return stream_ch(num)
 
 @app.route("/stream/<num>")
 def stream_ch(num):
@@ -609,10 +613,15 @@ def _start_hdhr_udp_discovery():
                 if pkt_type != 0x0002:
                     continue
 
-                dev_id = 0x1234ABCD
-                tuner_count = 4
-                base_url = b"http://192.168.1.31:5004"
-                lineup_url = b"http://192.168.1.31:5004/lineup.json"
+                _cfg_dev = str(config.get("device_id") or DEVICE_ID or "1234ABCD").strip()
+                try:
+                    dev_id = int(_cfg_dev, 16)
+                except ValueError:
+                    dev_id = 0x1234ABCD
+                tuner_count = int(config.get("tuner_count", 4))
+                _base = config.get("base_url", "http://192.168.1.31:5004").rstrip("/")
+                base_url = _base.encode("utf-8")
+                lineup_url = f"{_base}/lineup.json".encode("utf-8")
                 dev_auth = b"customauth"
 
                 payload = b"".join([
