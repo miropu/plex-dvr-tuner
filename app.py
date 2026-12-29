@@ -1428,7 +1428,7 @@ def web_login():
       </div>
       <button type="submit">Sign In / Prijava</button>
     </form>
-    <div class="footer-note">Direct Stream &bull; No transcoding &bull; Linux / Raspberry Pi</div>
+    <div class="footer-note">Direct Stream &bull; Created by Mir0M &bull; Linux / Raspberry Pi</div>
   </div>
 </body>
 </html>"""
