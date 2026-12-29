@@ -185,6 +185,7 @@ cat << 'EOF' >> /root/plex-dvr-tuner/web/index.html
   <button onclick="t('lg',this)">Dnevnik</button>
   <button onclick="t('px',this)">Plex DVR</button>
     <button onclick="t('px',this)">Info</button>
+  <button onclick="t('backup',this)" class="notranslate" translate="no">Backup</button>
 </nav>
 <div id="p-st" class="p a">
   <div class="g">
@@ -631,7 +632,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script id="info-tab-script">
 document.addEventListener('DOMContentLoaded', () => {
   const navBtns = Array.from(document.querySelectorAll('button, a, div')).filter(
-    el => el.children.length === 0 && ['Status','Kanali','Postavke i EPG','Dnevnik','Plex DVR','Info'].includes(el.textContent.trim())
+    el => el.children.length === 0 && ['Status','Kanali','Postavke i EPG','Dnevnik','Plex DVR','Info','Backup'].includes(el.textContent.trim())
   );
   const infoBtn = navBtns.find(el => el.textContent.trim() === 'Info');
   const infoPanel = document.getElementById('info-panel');
@@ -854,7 +855,6 @@ async function changePassword() {
     "Broj": "Number",
     "Akcije": "Actions",
     "Primarni": "Primary",
-    "Rezervni": "Backup",
     "Autorska prava i uvjeti korištenja": "Copyright and Terms of Use",
     "© 2026 Miroslav Milaković. Sva prava pridržana.": "© 2026 Miroslav Milaković. All rights reserved.",
     "Sva prava pridržana.": "All rights reserved.",
@@ -1165,5 +1165,41 @@ async function changePassword() {
   setTimeout(syncM3u8Link, 300);
 })();
 </script>
+
+<div id="p-backup" class="p">
+  <div class="card" style="background:#0d192d;color:#e5eefb;border:1px solid rgba(148,163,184,0.22);padding:20px;border-radius:12px">
+    <h3 style="margin:0 0 6px 0;color:#f8fafc;font-size:16px">Backup i vraćanje (Disaster Recovery)</h3>
+    <p style="margin:0 0 16px 0;color:#94a3b8;font-size:13px">Preuzmi kompletan paket postavki, kanala, instanci i EPG-a ili vrati postojeći <code style="background:rgba(255,255,255,0.08);color:#e2e8f0;padding:2px 6px;border-radius:4px">.zip</code> backup.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px">
+      <a class="btn" href="/api/backup/export" style="background:#2563eb;color:#fff;padding:8px 14px;border-radius:7px;text-decoration:none;font-size:13px;font-weight:600">Preuzmi puni backup (.zip)</a>
+      <a class="btn" href="/api/backup/export?include_epg=0" style="background:#1e293b;color:#e2e8f0;border:1px solid rgba(148,163,184,0.3);padding:8px 14px;border-radius:7px;text-decoration:none;font-size:13px;font-weight:600">Preuzmi bez EPG cachea</a>
+    </div>
+    <hr style="border:0;border-top:1px solid rgba(148,163,184,0.18);margin:16px 0">
+    <h4 style="margin:0 0 6px 0;color:#f8fafc;font-size:14px">Vrati backup</h4>
+    <p style="margin:0 0 12px 0;color:#94a3b8;font-size:12px">Prije prepisivanja automatski se sprema <code style="background:rgba(255,255,255,0.08);color:#e2e8f0;padding:2px 6px;border-radius:4px">pre_restore_*.zip</code> u <code style="background:rgba(255,255,255,0.08);color:#e2e8f0;padding:2px 6px;border-radius:4px">/root/plex-dvr-backups/</code>.</p>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <input type="file" id="backupZipInput" accept=".zip" style="color:#cbd5e1;font-size:13px">
+      <button type="button" class="btn" onclick="restoreBackupZip()" style="background:#2563eb;color:#fff;border:0;padding:8px 16px;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer">Vrati backup</button>
+    </div>
+    <pre id="backupStatus" style="margin:14px 0 0 0;padding:10px 12px;border-radius:8px;background:#070e1a;color:#93c5fd;font-size:12px;white-space:pre-wrap;display:none"></pre>
+  </div>
+</div>
+<script>
+async function restoreBackupZip(){
+  const inp=document.getElementById('backupZipInput');
+  const out=document.getElementById('backupStatus');
+  if(!inp||!inp.files||!inp.files.length){out.textContent='Odaberi .zip backup datoteku.';return;}
+  if(!confirm('Vratiti backup i prepisati trenutne postavke/kanale?'))return;
+  const fd=new FormData();
+  fd.append('backup',inp.files[0]);
+  out.style.display='block';out.textContent='Vraćanje u tijeku...';
+  try{
+    const res=await fetch('/api/backup/restore',{method:'POST',body:fd});
+    const data=await res.json();
+    out.textContent=JSON.stringify(data,null,2);
+  }catch(e){out.textContent='Greška pri restore-u: '+e;}
+}
+</script>
+
 </body>
 </html>

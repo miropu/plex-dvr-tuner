@@ -1500,6 +1500,122 @@ def playlist_m3u8():
     return Response(payload, headers=headers)
 
 
+
+import io, json, os, zipfile
+from datetime import datetime
+from flask import jsonify, request, send_file
+
+BACKUP_BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+BACKUP_FILES = [
+    "config.json",
+    "channels.json",
+    "groups.json",
+    "favorites.json",
+    "epg.xml",
+    "epg.xml.gz",
+    "epg_cache.json",
+    ".env",
+]
+BACKUP_DIRS = [
+    "web/logos",
+    "data",
+    "epg",
+    "cache",
+]
+
+def _collect_backup_items(base_dir):
+    items = []
+    for rel in BACKUP_FILES:
+        full = os.path.join(base_dir, rel)
+        if os.path.isfile(full):
+            items.append((rel, full))
+    for d in BACKUP_DIRS:
+        root_dir = os.path.join(base_dir, d)
+        if os.path.isdir(root_dir):
+            for r, _, files in os.walk(root_dir):
+                for fn in files:
+                    full = os.path.join(r, fn)
+                    rel = os.path.relpath(full, base_dir).replace("\\", "/")
+                    items.append((rel, full))
+    return items
+
+@app.route("/api/backup/export", methods=["GET"])
+def api_backup_export():
+    include_epg = request.args.get("include_epg", "1") != "0"
+    items = [
+        (rel, full) for rel, full in _collect_backup_items(BACKUP_BASE_DIR)
+        if include_epg or rel not in ("epg_cache.xml", "epg_filtered.xml")
+    ]
+    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+    manifest = {
+        "created_at": ts,
+        "app": "plex-dvr-tuner",
+        "include_epg": include_epg,
+        "files": [rel for rel, _ in items],
+    }
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("manifest.json", json.dumps(manifest, indent=2, ensure_ascii=False))
+        for rel, full in items:
+            zf.write(full, arcname=rel)
+    buf.seek(0)
+    filename = f"plex-dvr-full-backup_{ts}.zip" if include_epg else f"plex-dvr-config-backup_{ts}.zip"
+    resp = Response(buf.getvalue(), mimetype="application/zip")
+    resp.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+@app.route("/api/backup/restore", methods=["POST"])
+def api_backup_restore():
+    f = request.files.get("backup")
+    if not f or not f.filename.lower().endswith(".zip"):
+        return jsonify({"ok": False, "error": "Potrebna je .zip datoteka"}), 400
+
+    os.makedirs("/root/plex-dvr-backups", exist_ok=True)
+    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+    pre_path = f"/root/plex-dvr-backups/pre_restore_{ts}.zip"
+    with zipfile.ZipFile(pre_path, "w", zipfile.ZIP_DEFLATED) as zf:
+        for rel, full in _collect_backup_items(BACKUP_BASE_DIR):
+            zf.write(full, arcname=rel)
+
+    allowed_files = set(BACKUP_FILES)
+    raw = io.BytesIO(f.read())
+    restored = []
+    with zipfile.ZipFile(raw, "r") as zf:
+        for info in zf.infolist():
+            name = info.filename.replace("\\", "/")
+            if info.is_dir() or name == "manifest.json":
+                continue
+            if name.startswith("/") or ".." in name.split("/"):
+                return jsonify({"ok": False, "error": f"Neispravna putanja: {name}"}), 400
+            if not (name in allowed_files or any(name.startswith(d.rstrip("/") + "/") for d in BACKUP_DIRS)):
+                continue
+            target = os.path.join(BACKUP_BASE_DIR, name)
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with open(target, "wb") as out:
+                out.write(zf.read(info.filename))
+            restored.append(name)
+
+    reloaded = []
+    for fn_name in ("load_config", "load_channels", "load_instances", "reload_config", "reload_channels"):
+        fn = globals().get(fn_name)
+        if callable(fn):
+            try:
+                fn()
+                reloaded.append(fn_name)
+            except Exception as e:
+                reloaded.append(f"{fn_name}:err:{e}")
+
+    return jsonify({
+        "ok": True,
+        "restored": restored,
+        "reloaded": reloaded,
+        "pre_restore_backup": pre_path,
+        "restart_recommended": True,
+    })
+
+
 if __name__ == "__main__":
     load_config()
     load_channels()

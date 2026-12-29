@@ -1,21 +1,25 @@
-__pycache__/
-*.py[cod]
+
+# Backup / restore artifacts & DB
 *.bak*
-*.log
-*.tmp
-venv/
-.venv/
-epg_cache.xml
-epg_filtered.xml
 channels.json
+channels.m3u
 config.json
 *.db
-*.sqlite*
 .env
-
-# Privatne / lokalne IPTV liste i stanje instance
-channels.m3u
-*.m3u
-*.m3u8
+epg_cache.xml
+epg_filtered.xml
 .instance_id
 instances.json
+*.log
+*.m3u
+*.m3u8
+# Privatne / lokalne IPTV liste i stanje instance
+__pycache__/
+*.py[cod]
+*.sqlite
+*.sqlite*
+*.sqlite3
+*.tmp
+.venv/
+venv/
+*.zip
