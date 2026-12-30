@@ -619,7 +619,7 @@ def _start_hdhr_udp_discovery():
                 except ValueError:
                     dev_id = 0x1234ABCD
                 tuner_count = int(config.get("tuner_count", 4))
-                _base = config.get("base_url", "http://192.168.1.31:5004").rstrip("/")
+                _base = (config.get("base_url") or request.host_url).rstrip("/")
                 base_url = _base.encode("utf-8")
                 lineup_url = f"{_base}/lineup.json".encode("utf-8")
                 dev_auth = b"customauth"
@@ -657,7 +657,7 @@ def add_cors_headers(response):
 
 @app.route("/lineup.xml")
 def lineup_xml():
-    base = "http://192.168.1.31:5004"
+    base = (config.get("base_url") or request.host_url).rstrip("/")
     lines = ['<?xml version="1.0" encoding="utf-8"?>', '<Lineup>']
     for ch in channels:
         if ch.get("Enabled", True):
@@ -669,7 +669,7 @@ def lineup_xml():
 
 @app.route("/device.xml")
 def device_xml():
-    base = "http://192.168.1.31:5004"
+    base = (config.get("base_url") or request.host_url).rstrip("/")
     xml = f"""<?xml version="1.0" encoding="utf-8"?>
 <root xmlns="urn:schemas-upnp-org:device-1-0">
   <specVersion><major>1</major><minor>0</minor></specVersion>
@@ -726,7 +726,7 @@ import os as _os
 from flask import session as _flask_session, request as _flask_req
 
 if not app.secret_key:
-    app.secret_key = _os.environ.get("DEV_SECRET_KEY", "plex-dvr-tuner-dev-secret-2026")
+    app.secret_key = _os.environ.get("DEV_SECRET_KEY") or _os.urandom(32).hex()
 
 _DEV_USER = "superadmin"
 _DEV_PASS_HASH = "f91dc4d0c6d1c8690fc1a7201aec7e0c16633232c906a7de265168394acbdb53"
